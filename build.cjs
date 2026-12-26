@@ -80,6 +80,7 @@ replace('function reloadWithProfile() {\n  rememberProfileAsked();', `function r
 new Function(js);
 const logo = 'data:image/png;base64,'+file('app-logo.png').toString('base64');
 html = html.replace('<html>', '<html manifest="tv.appcache">')
+  .replace('<title>StremCompat</title>', '<title>StremCompat TV</title>')
   .replace('<title>', '<link rel="icon" href="data:,"><title>')
   .replace(/<input class="lgin"[^>]+>/g, '')
   .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https: http:; media-src 'self' data: blob: https: http:; font-src data:; img-src data: https: http:; manifest-src 'self'; base-uri 'none'; form-action 'none'">`)
@@ -90,7 +91,7 @@ html = html.replace('<html>', '<html manifest="tv.appcache">')
   .replace('<!--@profile-->','<script>window.__SC_PROFILE__='+JSON.stringify(profile)+';</script>')
   .replace(/<script src="\/interface.js[^\n]+/, () => '<script>\n'+js.replace(/<\/script/gi,'<\\/script')+'\n</script>')
   .replace(/      '<img alt="" .*report-qr.*\n      .*Scan with your phone to report it.*;/,"      'Please share the error above when requesting help.';")
-  .replace('<div id="lgErr"></div>','<div id="tvInfo"></div><div id="tvCache"></div><div id="lgErr"></div><a id="tvFile" href="test.mp4">Open direct MP4</a>');
+  .replace('<div id="lgErr"></div>','<div id="tvInfo"></div><div id="tvRefresh">Get a new QR code</div><a id="tvFile" href="test.mp4">Open MP4 directly</a><div id="lgErr"></div><div id="tvCache"></div>');
 fs.mkdirSync('dist',{recursive:true});
 fs.writeFileSync('dist/index.html',html);
 fs.copyFileSync('test.mp4','dist/test.mp4');

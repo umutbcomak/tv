@@ -20,4 +20,14 @@ html[data-tv-playing],html[data-tv-playing] body{background:transparent!importan
 html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
 #tvPlayer canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
 #tvPlayer div{pointer-events:none}
-#tvFile{color:#98d9ff;font-size:1.25vw;text-decoration:underline}
+#lgForm h2{letter-spacing:-.03em;margin:0 0 1.4vw}
+#lgQr h2{letter-spacing:-.03em}
+#lgBtn,#tvRefresh,#tvFile{display:block;cursor:pointer;padding:.82vw 1.25vw;border-radius:.65vw;color:#eeeff5;background:#26262e;font-size:1.48vw;line-height:1.4;font-weight:500;text-decoration:none;transition:background-color .15s ease,color .15s ease}
+#lgBtn.f,#tvRefresh.f,#tvFile.f{color:#101015;background:#fff;box-shadow:0 0 0 .2vw #14141b,0 0 0 .35vw #84e7d4}
+#tvInfo{margin:.8vw 0 1.25vw;font-size:1.23vw}
+#tvFile{margin:.65vw 0 0}
+#lgErr{min-height:0;margin:.85vw 0 0}
+#tvCache{margin:1.15vw 0 0;font-size:1.27vw}
+#lgNote,#lgAccount{font-size:1.1vw}
+#lgCode{font-variant-numeric:tabular-nums}
+#lgLang{top:2vw;right:3vw;font-size:1.3vw}

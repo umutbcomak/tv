@@ -4,7 +4,7 @@ Experimental, unofficial browser adaptation of [StremCompat](https://github.com/
 
 ## Quick start
 
-Open the hosted page in the TV's browser and bookmark it. Choose **Test picture · 2 modes** before linking anything. Press OK when you see moving colors. After four seconds the player switches from the video element to drawing video frames on a canvas. If the entire clip stays black, try **Open direct MP4** to test the browser's own player.
+Open [StremCompat TV](https://umutbcomak.github.io/tv/) in the TV's browser and bookmark it. Choose **Test picture** before linking anything. Press OK when you see moving colors. After four seconds the player switches from the video element to drawing video frames on a canvas. If the entire clip stays black, try **Open MP4 directly** to test the browser's own player.
 
 Scan the Stremio QR code with your phone and check its destination before linking. Keep the pairing code private. The browser connects directly to Stremio and your add-ons. The account session is stored in the browser. Use a trusted HTTPS origin, and sign out in Settings when you finish on a shared device.
 

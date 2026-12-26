@@ -4,7 +4,7 @@
 <!-- StremCompat for SAPHI, unofficial browser adaptation, GPL-3.0-only. See upstream/LICENSE. -->
 <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https: http:; media-src 'self' data: blob: https: http:; font-src data:; img-src data: https: http:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8">
-<link rel="icon" href="data:,"><title>StremCompat</title>
+<link rel="icon" href="data:,"><title>StremCompat TV</title>
 <style>
 /* Designed for the 1920x1080 webview. Netflix-like, BIG and clear.
    RULES LEARNED ON THIS TV: no blurred shadows, no scale animations, transform-only
@@ -976,7 +976,17 @@ html[data-tv-playing],html[data-tv-playing] body{background:transparent!importan
 html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
 #tvPlayer canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
 #tvPlayer div{pointer-events:none}
-#tvFile{color:#98d9ff;font-size:1.25vw;text-decoration:underline}
+#lgForm h2{letter-spacing:-.03em;margin:0 0 1.4vw}
+#lgQr h2{letter-spacing:-.03em}
+#lgBtn,#tvRefresh,#tvFile{display:block;cursor:pointer;padding:.82vw 1.25vw;border-radius:.65vw;color:#eeeff5;background:#26262e;font-size:1.48vw;line-height:1.4;font-weight:500;text-decoration:none;transition:background-color .15s ease,color .15s ease}
+#lgBtn.f,#tvRefresh.f,#tvFile.f{color:#101015;background:#fff;box-shadow:0 0 0 .2vw #14141b,0 0 0 .35vw #84e7d4}
+#tvInfo{margin:.8vw 0 1.25vw;font-size:1.23vw}
+#tvFile{margin:.65vw 0 0}
+#lgErr{min-height:0;margin:.85vw 0 0}
+#tvCache{margin:1.15vw 0 0;font-size:1.27vw}
+#lgNote,#lgAccount{font-size:1.1vw}
+#lgCode{font-variant-numeric:tabular-nums}
+#lgLang{top:2vw;right:3vw;font-size:1.3vw}
 
 </style>
 </head>
@@ -1074,7 +1084,7 @@ html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
       
       
       <div id="lgBtn">Sign in</div>
-      <div id="tvInfo"></div><div id="tvCache"></div><div id="lgErr"></div><a id="tvFile" href="test.mp4">Open direct MP4</a>
+      <div id="tvInfo"></div><div id="tvRefresh">Get a new QR code</div><a id="tvFile" href="test.mp4">Open MP4 directly</a><div id="lgErr"></div><div id="tvCache"></div>
     </div>
   </div></div>
 </div>
@@ -15742,7 +15752,7 @@ var HANDOVER_EVERY_MS = 24 * 3600 * 1000;
 function tvCacheStatus() {
   var el = $('tvCache'), cache;
   if (location.protocol === 'https:') {
-    el.textContent = 'Bookmark this page to open it directly on the TV.';
+    el.textContent = 'Save this page in your TV bookmarks.';
     return;
   }
   try { cache = window.applicationCache; } catch (err) {}
@@ -15759,19 +15769,36 @@ function tvCacheStatus() {
 tvCacheStatus();
 login.zone = 'btn';
 login.paint = function() {
+  $('lgAccount').textContent = 'Use your Stremio account to access your library and add-ons.';
+  $('lgNote').textContent = 'Unofficial client for direct video links. Only link a TV you trust.';
   $('lgEmailTitle').textContent = 'StremCompat for SAPHI';
-  $('lgBtn').textContent = 'Test picture · 2 modes';
+  $('lgBtn').textContent = 'Test picture';
+  $('tvRefresh').className = this.zone === 'refresh' ? 'f' : '';
+  $('tvFile').className = this.zone === 'file' ? 'f' : '';
   $('lgBtn').className = this.zone === 'btn' ? 'f' : '';
   $('lgLang').className = this.zone === 'lang' ? 'f' : '';
-  $('tvInfo').textContent = 'Watch for moving colors. The picture mode changes after 4 seconds. Press OK when you see the colors.';
+  $('tvInfo').textContent = 'Press OK when you see moving colors. The second mode starts after 4 seconds.';
 };
 login.doEmail = function() {
   if (!saphiVideo) saphiPlay('test.mp4',true,null);
 };
+function refreshQr() {
+  login.stopQr();
+  $('lgQrImg').removeAttribute('src');
+  $('lgCode').textContent = '';
+  login.setStatus('generatingCode');
+  login.startQr();
+}
+$('tvRefresh').onclick = refreshQr;
 login.key = function(k) {
-  if (k === 38 || k === 40) { this.zone = this.zone === 'lang' ? 'btn' : 'lang'; this.paint(); }
-  else if (k === 13) {
+  var zones = ['lang','btn','refresh','file'], i = zones.indexOf(this.zone);
+  if (k === 38 || k === 40) {
+    this.zone = zones[(i + (k === 38 ? -1 : 1) + zones.length) % zones.length];
+    this.paint();
+  } else if (k === 13) {
     if (this.zone === 'lang') this.chooseLanguage();
+    else if (this.zone === 'refresh') refreshQr();
+    else if (this.zone === 'file') location.assign('test.mp4');
     else this.doEmail();
   }
   return true;

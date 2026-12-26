@@ -2,7 +2,7 @@
 function tvCacheStatus() {
   var el = $('tvCache'), cache;
   if (location.protocol === 'https:') {
-    el.textContent = 'Bookmark this page to open it directly on the TV.';
+    el.textContent = 'Save this page in your TV bookmarks.';
     return;
   }
   try { cache = window.applicationCache; } catch (err) {}
@@ -19,19 +19,36 @@ function tvCacheStatus() {
 tvCacheStatus();
 login.zone = 'btn';
 login.paint = function() {
+  $('lgAccount').textContent = 'Use your Stremio account to access your library and add-ons.';
+  $('lgNote').textContent = 'Unofficial client for direct video links. Only link a TV you trust.';
   $('lgEmailTitle').textContent = 'StremCompat for SAPHI';
-  $('lgBtn').textContent = 'Test picture · 2 modes';
+  $('lgBtn').textContent = 'Test picture';
+  $('tvRefresh').className = this.zone === 'refresh' ? 'f' : '';
+  $('tvFile').className = this.zone === 'file' ? 'f' : '';
   $('lgBtn').className = this.zone === 'btn' ? 'f' : '';
   $('lgLang').className = this.zone === 'lang' ? 'f' : '';
-  $('tvInfo').textContent = 'Watch for moving colors. The picture mode changes after 4 seconds. Press OK when you see the colors.';
+  $('tvInfo').textContent = 'Press OK when you see moving colors. The second mode starts after 4 seconds.';
 };
 login.doEmail = function() {
   if (!saphiVideo) saphiPlay('test.mp4',true,null);
 };
+function refreshQr() {
+  login.stopQr();
+  $('lgQrImg').removeAttribute('src');
+  $('lgCode').textContent = '';
+  login.setStatus('generatingCode');
+  login.startQr();
+}
+$('tvRefresh').onclick = refreshQr;
 login.key = function(k) {
-  if (k === 38 || k === 40) { this.zone = this.zone === 'lang' ? 'btn' : 'lang'; this.paint(); }
-  else if (k === 13) {
+  var zones = ['lang','btn','refresh','file'], i = zones.indexOf(this.zone);
+  if (k === 38 || k === 40) {
+    this.zone = zones[(i + (k === 38 ? -1 : 1) + zones.length) % zones.length];
+    this.paint();
+  } else if (k === 13) {
     if (this.zone === 'lang') this.chooseLanguage();
+    else if (this.zone === 'refresh') refreshQr();
+    else if (this.zone === 'file') location.assign('test.mp4');
     else this.doEmail();
   }
   return true;
