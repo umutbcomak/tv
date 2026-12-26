@@ -45,7 +45,7 @@ function tvShowMode(n) {
 }
 function tvHint() {
   if (saphiTest) saphiTell(tvModeName() + '   ·   Press OK only if you see moving colors',true);
-  else saphiTell(tvModeName() + '   ·   OK pauses   ·   Down changes picture mode   ·   Up for fullscreen');
+  else saphiTell(tvModeName() + '   ·   ↓ Options   ·   7 Subtitles   ·   OK Pause');
 }
 function tvStartPicture() {
   var v = saphiVideo;
@@ -68,7 +68,7 @@ function tvConfirm() {
 function tvFullscreen() {
   var v = saphiVideo;
   var go = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen || v.mozRequestFullScreen;
-  function failed() { if (v === saphiVideo) saphiTell('Fullscreen unavailable. Try Down for the other picture mode.'); }
+  function failed() { if (v === saphiVideo) saphiTell('Fullscreen unavailable. Try Down for playback options.'); }
   if (!go) return failed();
   try {
     var p = go.call(v);

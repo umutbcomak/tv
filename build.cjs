@@ -40,9 +40,18 @@ replace('else location.reload();', `else if (window.localStorage && lsJson('user
       }`);
 replace('if (!url && s.infoHash)\n    url = \'http://127.0.0.1:11470/\' + s.infoHash + \'/\' + (s.fileIdx || 0) + torrentTrackers(s);',
   "if (!/^https?:\\/\\//i.test(url) || (h.proxyHeaders && h.proxyHeaders.request && Object.keys(h.proxyHeaders.request).length)) return null;");
-section('function playUrl(', 'function resumeSearch(', fs.readFileSync('modes.js','utf8') + '\n' + fs.readFileSync('direct.js','utf8'));
+section('function playUrl(', 'function resumeSearch(', ['modes.js','captions.js','direct.js','remote.js'].map(name=>fs.readFileSync(name,'utf8')).join('\n'));
+replace('    filename: h.filename ||', '    subtitles: s.subtitles || [],\n    filename: h.filename ||');
+replace('    var k = e.keyCode;\n    idleTouch();', '    var k = tvKey(e);\n    idleTouch();');
+replace('if (e.keyCode !== 13) return;\n    menuGuard', 'if (tvKey(e) !== 13 || saphiVideo) return;\n    menuGuard');
+replace("  return lsRaw('pointer', 'on') === 'off';", "  return !!saphiVideo || tvMotion || lsRaw('pointer', 'off') === 'off';");
+replace('if (pointerOff() || saverOn()) {', 'if (saphiVideo || saverOn()) {');
+replace("pointerLabel: 'Magic Remote pointer'", "pointerLabel: 'Hover to focus'");
+replace(/(k: 'pointer',[\s\S]{0,330}?)d: 'on'/, js.match(/(k: 'pointer',[\s\S]{0,330}?)d: 'on'/)[1]+"d: 'off'");
+replace("  }, 140);\n}\n/* moving the Magic Remote", "  }, 50);\n}\n/* moving the Magic Remote");
+
 section('function resumeSearch(', '/* ---------- live channels', 'function resumeSearch() { return null; }');
-replace("  goBackScr();\n});\n\nwindow.__SC_PHASE__('M4');", "  if (saphiVideo) saphiClose(); else goBackScr();\n});\n\nwindow.__SC_PHASE__('M4');");
+replace("  goBackScr();\n});\n\nwindow.__SC_PHASE__('M4');", "  if (tvSection) tvPanelBack(); else if (saphiVideo) saphiClose(); else goBackScr();\n});\n\nwindow.__SC_PHASE__('M4');");
 replace('function playChannel(ch, backHash) {', "function playChannel(ch, backHash) { if(ch.id) return streamsUI.show(ch.type,ch.id,ch.id,ch.name || ch.title,'','',backHash);");
 section('  doEmail: function () {', '  finish: function (ak, user) {','');
 replace('function boot() {', fs.readFileSync('login.js','utf8') + '\nfunction boot() {');

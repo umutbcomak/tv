@@ -10,11 +10,24 @@ Scan the Stremio QR code with your phone and check its destination before linkin
 
 ## Remote
 
-- OK selects or pauses and resumes playback.
-- Left and Right seek during playback.
-- Down switches between the video element and canvas. Canvas mode uses extra CPU and reduces resolution.
-- Up requests native fullscreen where supported.
-- Back closes playback.
+Use the arrow keys and OK when the browser forwards those keys. If the arrows only move a cursor, click **Remote** once. Short cursor movements then move the highlighted selection. Press OK over the page to activate the selection. Use **Use pointer** to restore normal clicks. If you reach the screen edge, move the pointer back toward the center. The TV browser controls the physical cursor and may reserve certain buttons.
+
+| Remote numbers | Action |
+| --- | --- |
+| 2 / 8 | Up / Down |
+| 4 / 6 | Left / Right |
+| 5 | OK |
+| 0 | Back |
+| 7 | Subtitles during playback |
+| 9 | Remote mode while browsing, playback options during video |
+
+## Playback
+
+Press OK to pause or resume and Left or Right to seek. Press Down for **Options** or select the on-screen controls while paused. Up requests native fullscreen. Some browsers hide captions and controls in native fullscreen. Use the regular player for caption overlays.
+
+**CC Subtitles** lists English first, then other available languages. Choose the track to display it. The player remembers your language on this TV. Choose Off to clear it. The player reads browser-exposed tracks and SRT or WebVTT files from the selected stream and your configured Stremio subtitle add-ons. Some providers block direct browser requests. Try another track if one fails.
+
+In Options, use Left and Right on subtitle size and delay to adjust external captions. Audio selection depends on the browser exposing multiple tracks. Picture switches between video and canvas modes.
 
 ## Limitations
 

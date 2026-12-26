@@ -13,13 +13,13 @@
 #lgErr{font-size:1.2vw;color:#ffd28e;max-width:31vw}
 #tvPlayer{position:fixed;left:0;top:0;right:0;bottom:0;background:transparent;z-index:10}
 #tvPlayer video{width:100%;height:100%;object-fit:contain;background:transparent;position:absolute;left:0;top:0}
-#tvPlayer div{position:absolute;left:10%;bottom:6%;width:80%;text-align:center;font-size:1.65vw;padding:1.2vw;background:rgba(0,0,0,.8);color:white;border-radius:.6vw}
+#tvPlayer #tvNotice{position:absolute;left:10%;bottom:6%;width:80%;text-align:center;font-size:1.65vw;padding:1.2vw;background:rgba(0,0,0,.8);color:white;border-radius:.6vw}
 #chipCal,#chipTv,#chipAddons{display:none!important}
 
 html[data-tv-playing],html[data-tv-playing] body{background:transparent!important}
-html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
+html[data-tv-playing] body > *:not(#tvPlayer):not(#tvPad){display:none!important}
 #tvPlayer canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
-#tvPlayer div{pointer-events:none}
+#tvPlayer #tvNotice{pointer-events:none}
 #lgForm h2{letter-spacing:-.03em;margin:0 0 1.4vw}
 #lgQr h2{letter-spacing:-.03em}
 #lgBtn,#tvRefresh,#tvFile{display:block;cursor:pointer;padding:.82vw 1.25vw;border-radius:.65vw;color:#eeeff5;background:#26262e;font-size:1.48vw;line-height:1.4;font-weight:500;text-decoration:none;transition:background-color .15s ease,color .15s ease}
@@ -31,3 +31,27 @@ html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
 #lgNote,#lgAccount{font-size:1.1vw}
 #lgCode{font-variant-numeric:tabular-nums}
 #lgLang{top:2vw;right:3vw;font-size:1.3vw}
+
+#tvPad{position:fixed;top:2vh;right:1.6vw;z-index:2147483645;white-space:nowrap}
+body.login #tvPad{right:auto;left:2vw;top:3.8vh}
+#tvPad button,#tvOptions button{font-family:Inter,Arial,sans-serif;font-size:1.42vw;padding:.68vw 1.15vw;border:0;border-radius:.55vw;color:#f4f4f9;background:#282832;cursor:pointer;line-height:1.35}
+#tvPad button{margin-left:.45vw;background:rgba(28,29,37,.94);border:1px solid #60626c}
+#tvPad.motion button:last-child{color:#75ebd4}
+#tvPad button:hover,#tvOptions button:hover,#tvOptions button.picked{background:white;color:#101018}
+#tvOptions{position:absolute;right:2vw;top:12vh;width:36vw;padding:1.5vw;background:rgba(15,16,22,.97);color:white;border-radius:1vw;z-index:8;display:none}
+#tvOptions header{font-size:2vw;font-weight:bold;line-height:3vw;margin-bottom:.75vw}
+#tvOptions header button{float:right;padding:.15vw .85vw;font-size:1.8vw}
+#tvOptions section{position:relative;overflow-y:auto;max-height:52vh}
+#tvOptions section button{display:block;margin:.2vw 0;width:100%;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:transparent}
+#tvOptions section span{float:right;max-width:42%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;opacity:.8}
+#tvOptions footer{color:#bfc2cb;font-size:1.26vw;margin-top:1vw;line-height:1.4}
+#tvCaptions{position:absolute;bottom:8%;left:5%;width:90%;text-align:center;white-space:pre-line;line-height:1.23;font:bold 2.6vw/1.22 Arial,sans-serif;color:white;text-shadow:-2px -2px 2px #000,2px -2px 2px #000,-2px 2px 2px #000,2px 2px 2px #000,0 2px 5px #000;pointer-events:none;z-index:4}
+#tvCaptions.size0{font-size:2vw}
+#tvCaptions.size2{font-size:3.25vw}
+#tvCaptions.size3{font-size:4vw}
+#tvPlayer #tvNotice{bottom:auto;top:12%;z-index:5}
+
+#tvOptions nav button{margin:.3vw .5vw .3vw 0;font-size:1.2vw}
+html[data-motion] #tvOptions{pointer-events:none}
+html[data-motion] #tvOptions button:not(.picked):hover{color:#f4f4f9;background:transparent}
+html[data-motion] #tvPad button{cursor:pointer!important}

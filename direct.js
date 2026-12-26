@@ -11,10 +11,14 @@ function saphiClose() {
   clearTimeout(saphiTimer);
   var v = saphiVideo;
   clearTimeout(tvWatchdog);
+  if(tvCC)clearInterval(tvCC.timer);
+  tvSection='';tvPanel=null;tvCC=null;tvChoices=[];
+  v.onplay = v.onpause = null;
   tvStopDrawing();
   v.ontimeupdate = null;
   document.documentElement.removeAttribute('data-tv-playing');
   saphiVideo = null;
+  tvDrawPad();
   idleTouch();
   if (saphiPosition && v.currentTime > 0 && lsRaw('noHistory','false') !== 'true')
     lsRawSet(saphiPosition, v.ended ? '0' : String(Math.floor(v.currentTime)));
@@ -32,13 +36,14 @@ function saphiToggle() {
     v.pause();
     saphiTell('Paused   ·   OK to resume   ·   Back to close',true);
   } else {
+    if (tvReady) saphiMessage.style.display='none';
     var p = v.play();
     if (p && p.catch) p.catch(function(){
       if (saphiVideo === v && !v.error) saphiTell('Press OK to play',true);
     });
   }
 }
-function saphiPlay(url, test, key) {
+function saphiPlay(url, test, key, info) {
   saphiClose();
   stopIdleTrailer();
   var frame = document.createElement('div'), v = document.createElement('video');
@@ -50,8 +55,11 @@ function saphiPlay(url, test, key) {
   frame.id = 'tvPlayer';
   frame.appendChild(v);
   saphiMessage = document.createElement('div');
+  saphiMessage.id='tvNotice';
   frame.appendChild(saphiMessage);
   document.body.appendChild(frame);
+  v.onplay = v.onpause = tvWakePad;
+  tvCcInit(v,frame,info);
   saphiTell('Loading video…   ·   Back to close',true);
   v.onloadedmetadata = function(){
     var resume = key && lsRaw('noHistory','false') !== 'true' && parseInt(lsRaw(key,'0'),10);
@@ -76,7 +84,7 @@ function saphiPlay(url, test, key) {
     if (test) $('lgErr').textContent = 'No picture confirmed. Try the direct MP4 link below.';
     saphiClose();
   };
-  v.onclick = tvConfirm;
+  v.onclick = function(e){e.stopPropagation();if(tvSection)tvPanelClose();else tvConfirm();};
   v.width = window.innerWidth || 1280;
   v.height = window.innerHeight || 720;
   v.preload = 'auto';
@@ -87,12 +95,15 @@ function playUrl(source,type,id,vid) {
   var s = typeof source === 'string' ? {url:source} : source;
   if (!s || !/^https?:\/\//i.test(s.url) || (s.headers && Object.keys(s.headers).length))
     return toast('Choose a direct video link supported by the TV.',5000);
-  saphiPlay(s.url,false,'beta_saphiTime_'+PRE+type+'_'+id+'_'+vid);
+  saphiPlay(s.url,false,'beta_saphiTime_'+PRE+type+'_'+id+'_'+vid,{stream:s,type:type,vid:vid||id});
 }
 window.addEventListener('keydown',function(e) {
   if (!saphiVideo) return;
-  var k = e.keyCode, v = saphiVideo;
-  if (k === 40) {
+  var k = tvKey(e), v = saphiVideo;
+  if (tvSection) tvPanelKey(k);
+  else if (!saphiTest && (k===55 || k===103 || k===403 || k===460)) tvPanelOpen('subs');
+  else if (!saphiTest && (k===40 || k===57 || k===105)) tvPanelOpen('main');
+  else if (k === 40) {
     tvSwitched = true;
     tvShowMode(tvMode ? 0 : 1);
     if (!saphiTest) lsRawSet('tvPicture',String(tvMode));
