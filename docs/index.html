@@ -986,13 +986,16 @@ html[data-tv-playing] body > *:not(#tvPlayer):not(#tvPad){display:none!important
 #tvCache{margin:1.15vw 0 0;font-size:1.27vw}
 #lgNote,#lgAccount{font-size:1.1vw}
 #lgCode{font-variant-numeric:tabular-nums}
-#lgLang{top:2vw;right:3vw;font-size:1.3vw}
+#lgLang{top:4.5vh;left:4.5vw;right:auto;font-size:1.3vw}
 
-#tvPad{position:fixed;top:2vh;right:1.6vw;z-index:2147483645;white-space:nowrap}
-body.login #tvPad{right:auto;left:2vw;top:3.8vh}
+#tvPad{position:fixed;top:4.5vh;right:4.5vw;z-index:1000000;white-space:nowrap}
 #tvPad button,#tvOptions button{font-family:Inter,Arial,sans-serif;font-size:1.42vw;padding:.68vw 1.15vw;border:0;border-radius:.55vw;color:#f4f4f9;background:#282832;cursor:pointer;line-height:1.35}
 #tvPad button{margin-left:.45vw;background:rgba(28,29,37,.94);border:1px solid #60626c}
-#tvPad.motion button:last-child{color:#75ebd4}
+#tvPad button:last-child{font-size:1.6vw;border:2px solid #82e9d5;padding:.66vw 1.35vw;letter-spacing:.01em;color:#fff;background:#1b2830}
+#tvPad.motion button:last-child{background:#82e9d5;color:#091918}
+#tvPad button:last-child:hover{background:white;color:#101018}
+html[data-tv-playing] #tvPad{top:3.5vh}
+html[data-tv-playing] #tvPad button:last-child{font-size:1.42vw}
 #tvPad button:hover,#tvOptions button:hover,#tvOptions button.picked{background:white;color:#101018}
 #tvOptions{position:absolute;right:2vw;top:12vh;width:36vw;padding:1.5vw;background:rgba(15,16,22,.97);color:white;border-radius:1vw;z-index:8;display:none}
 #tvOptions header{font-size:2vw;font-weight:bold;line-height:3vw;margin-bottom:.75vw}
@@ -1105,8 +1108,8 @@ html[data-motion] #tvPad button{cursor:pointer!important}
     <div id="lgQr"><h2 id="lgQrTitle">Sign in with your phone</h2><div class="s" id="lgQrHelp">Scan the code with your camera</div><img id="lgQrImg"><div id="lgCode"></div><div id="lgStat">Generating code…</div></div>
     <div id="lgForm"><h2 id="lgEmailTitle">Or use your email</h2>
       <div id="lgProv"></div>
-      
-      
+
+
       <div id="lgBtn">Sign in</div>
       <div id="tvInfo"></div><div id="tvRefresh">Get a new QR code</div><a id="tvFile" href="test.mp4">Open MP4 directly</a><div id="lgErr"></div><div id="tvCache"></div>
     </div>
@@ -6273,7 +6276,11 @@ window.addEventListener('keydown',function(e) {
 },true);
 
 // Legacy TV browsers may turn the D-pad into mouse movement before it reaches JS.
-var tvMotion = lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
+// The dedicated entry point shares account storage with the normal bookmark.
+// It also loads independently of any stale Application Cache entry for the home page.
+var tvRemoteEntry = /\/r\/(?:index\.html)?$/.test(location.pathname);
+if (tvRemoteEntry) lsRawSet('saphiMotion','1');
+var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
 var tvX, tvY, tvStartX, tvStartY, tvLastDirection, tvFade;
 var tvPad = document.createElement('div');
 tvPad.id = 'tvPad';
@@ -6317,13 +6324,15 @@ function tvDrawPad() {
     tvButton(tvPad,'Options',function(){tvPanelOpen('main');});
   }
   if (tvMotion || saphiVideo) tvButton(tvPad,'Back',function(){tvPress(27);});
-  tvButton(tvPad,tvMotion ? 'Use pointer' : 'Remote',function(){
+  var toggle=tvButton(tvPad,tvMotion ? 'Remote ON' : 'Remote OFF',function(){
     tvMotion = !tvMotion;
     lsRawSet('saphiMotion',tvMotion?'1':'0');
     tvDrawPad();
     var note = tvMotion ? 'Tap an arrow to move. Press OK anywhere to select. 0 goes back.' : 'Pointer mode';
     if (saphiVideo) saphiTell(note); else toast(note,5000);
   });
+  toggle.setAttribute('aria-pressed',tvMotion?'true':'false');
+  toggle.setAttribute('title',tvMotion?'Switch to pointer':'Turn on remote mode');
   tvWakePad();
 }
 function tvWakePad() {

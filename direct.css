@@ -30,13 +30,16 @@ html[data-tv-playing] body > *:not(#tvPlayer):not(#tvPad){display:none!important
 #tvCache{margin:1.15vw 0 0;font-size:1.27vw}
 #lgNote,#lgAccount{font-size:1.1vw}
 #lgCode{font-variant-numeric:tabular-nums}
-#lgLang{top:2vw;right:3vw;font-size:1.3vw}
+#lgLang{top:4.5vh;left:4.5vw;right:auto;font-size:1.3vw}
 
-#tvPad{position:fixed;top:2vh;right:1.6vw;z-index:2147483645;white-space:nowrap}
-body.login #tvPad{right:auto;left:2vw;top:3.8vh}
+#tvPad{position:fixed;top:4.5vh;right:4.5vw;z-index:1000000;white-space:nowrap}
 #tvPad button,#tvOptions button{font-family:Inter,Arial,sans-serif;font-size:1.42vw;padding:.68vw 1.15vw;border:0;border-radius:.55vw;color:#f4f4f9;background:#282832;cursor:pointer;line-height:1.35}
 #tvPad button{margin-left:.45vw;background:rgba(28,29,37,.94);border:1px solid #60626c}
-#tvPad.motion button:last-child{color:#75ebd4}
+#tvPad button:last-child{font-size:1.6vw;border:2px solid #82e9d5;padding:.66vw 1.35vw;letter-spacing:.01em;color:#fff;background:#1b2830}
+#tvPad.motion button:last-child{background:#82e9d5;color:#091918}
+#tvPad button:last-child:hover{background:white;color:#101018}
+html[data-tv-playing] #tvPad{top:3.5vh}
+html[data-tv-playing] #tvPad button:last-child{font-size:1.42vw}
 #tvPad button:hover,#tvOptions button:hover,#tvOptions button.picked{background:white;color:#101018}
 #tvOptions{position:absolute;right:2vw;top:12vh;width:36vw;padding:1.5vw;background:rgba(15,16,22,.97);color:white;border-radius:1vw;z-index:8;display:none}
 #tvOptions header{font-size:2vw;font-weight:bold;line-height:3vw;margin-bottom:.75vw}

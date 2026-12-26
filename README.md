@@ -10,7 +10,9 @@ Scan the Stremio QR code with your phone and check its destination before linkin
 
 ## Remote
 
-Use the arrow keys and OK when the browser forwards those keys. If the arrows only move a cursor, click **Remote** once. Short cursor movements then move the highlighted selection. Press OK over the page to activate the selection. Use **Use pointer** to restore normal clicks. If you reach the screen edge, move the pointer back toward the center. The TV browser controls the physical cursor and may reserve certain buttons.
+Open [Remote mode](https://umutbcomak.github.io/tv/r/) to turn it on at launch without aiming at a button. This bookmark uses the same browser account as the main page. Use the main bookmark to keep your last choice.
+
+Use the arrow keys and OK when the browser forwards those keys. If the arrows only move a cursor, click **Remote OFF** at the upper right. Short cursor movements then move the highlighted selection. Press OK over the page to activate the selection. Select **Remote ON** to restore normal clicks. If you reach the screen edge, move the pointer back toward the center. The TV browser controls the physical cursor and may reserve certain buttons.
 
 | Remote numbers | Action |
 | --- | --- |

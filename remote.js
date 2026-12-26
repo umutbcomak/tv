@@ -1,5 +1,9 @@
 // Legacy TV browsers may turn the D-pad into mouse movement before it reaches JS.
-var tvMotion = lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
+// The dedicated entry point shares account storage with the normal bookmark.
+// It also loads independently of any stale Application Cache entry for the home page.
+var tvRemoteEntry = /\/r\/(?:index\.html)?$/.test(location.pathname);
+if (tvRemoteEntry) lsRawSet('saphiMotion','1');
+var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
 var tvX, tvY, tvStartX, tvStartY, tvLastDirection, tvFade;
 var tvPad = document.createElement('div');
 tvPad.id = 'tvPad';
@@ -43,13 +47,15 @@ function tvDrawPad() {
     tvButton(tvPad,'Options',function(){tvPanelOpen('main');});
   }
   if (tvMotion || saphiVideo) tvButton(tvPad,'Back',function(){tvPress(27);});
-  tvButton(tvPad,tvMotion ? 'Use pointer' : 'Remote',function(){
+  var toggle=tvButton(tvPad,tvMotion ? 'Remote ON' : 'Remote OFF',function(){
     tvMotion = !tvMotion;
     lsRawSet('saphiMotion',tvMotion?'1':'0');
     tvDrawPad();
     var note = tvMotion ? 'Tap an arrow to move. Press OK anywhere to select. 0 goes back.' : 'Pointer mode';
     if (saphiVideo) saphiTell(note); else toast(note,5000);
   });
+  toggle.setAttribute('aria-pressed',tvMotion?'true':'false');
+  toggle.setAttribute('title',tvMotion?'Switch to pointer':'Turn on remote mode');
   tvWakePad();
 }
 function tvWakePad() {

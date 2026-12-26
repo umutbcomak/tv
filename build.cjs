@@ -91,7 +91,7 @@ const logo = 'data:image/png;base64,'+file('app-logo.png').toString('base64');
 html = html.replace('<html>', '<html manifest="tv.appcache">')
   .replace('<title>StremCompat</title>', '<title>StremCompat TV</title>')
   .replace('<title>', '<link rel="icon" href="data:,"><title>')
-  .replace(/<input class="lgin"[^>]+>/g, '')
+  .replace(/^[ \t]*<input class="lgin"[^>]+>/gm, '')
   .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https: http:; media-src 'self' data: blob: https: http:; font-src data:; img-src data: https: http:; manifest-src 'self'; base-uri 'none'; form-action 'none'">`)
   .replace('<head>','<head>\n<!-- StremCompat for SAPHI, unofficial browser adaptation, GPL-3.0-only. See upstream/LICENSE. -->\n<meta name="referrer" content="no-referrer">')
   .replace(/\/logo\.png/g,logo)
@@ -104,6 +104,9 @@ html = html.replace('<html>', '<html manifest="tv.appcache">')
 fs.mkdirSync('dist',{recursive:true});
 fs.writeFileSync('dist/index.html',html);
 fs.copyFileSync('test.mp4','dist/test.mp4');
+fs.mkdirSync('dist/r',{recursive:true});
+fs.writeFileSync('dist/r/index.html',html.replace('<html manifest="tv.appcache">','<html>'));
+fs.copyFileSync('test.mp4','dist/r/test.mp4');
 const version = require('node:crypto').createHash('sha256').update(html).digest('hex');
 fs.writeFileSync('dist/tv.appcache','CACHE MANIFEST\n# '+version+'\nCACHE:\n./\ntest.mp4\nNETWORK:\n*\n');
 console.log('Built standalone StremCompat page ('+Buffer.byteLength(html)+' bytes)');
