@@ -1013,7 +1013,9 @@ html[data-tv-playing] #tvPad button:last-child{font-size:1.42vw}
 #tvOptions nav button{margin:.3vw .5vw .3vw 0;font-size:1.2vw}
 html[data-motion] #tvOptions{pointer-events:none}
 html[data-motion] #tvOptions button:not(.picked):hover{color:#f4f4f9;background:transparent}
-html[data-motion] #tvPad button{cursor:pointer!important}
+/* Keep the pointer invisible over the video, canvas, captions and control bar. */
+html[data-tv-playing][data-hide-cursor],
+html[data-tv-playing][data-hide-cursor] *{cursor:none!important}
 
 </style>
 </head>
@@ -6229,6 +6231,7 @@ function saphiPlay(url, test, key, info) {
     } else saphiTell('Still loading. Press Back to choose another source.',true);
   },20000);
   v.onerror = function(){
+    tvWakePad();
     var msg = 'Cannot play this video (error ' + (v.error ? v.error.code : '?') + ').';
     if (test) { $('lgErr').textContent = msg; saphiClose(); return; }
     saphiTell(msg + '   Press Back.',true);
@@ -6280,7 +6283,7 @@ window.addEventListener('keydown',function(e) {
 // It also loads independently of any stale Application Cache entry for the home page.
 var tvRemoteEntry = /\/r\/(?:index\.html)?$/.test(location.pathname);
 if (tvRemoteEntry) lsRawSet('saphiMotion','1');
-var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
+var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','1') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
 var tvX, tvY, tvStartX, tvStartY, tvLastDirection, tvFade;
 var tvPad = document.createElement('div');
 tvPad.id = 'tvPad';
@@ -6335,7 +6338,22 @@ function tvDrawPad() {
   toggle.setAttribute('title',tvMotion?'Switch to pointer':'Turn on remote mode');
   tvWakePad();
 }
+// Keep receiving SAPHI's mouse movements as remote input even with the cursor hidden.
+var tvCursorTimer;
+function tvSyncCursor(pointerMoved) {
+  var root = document.documentElement;
+  clearTimeout(tvCursorTimer);
+  if (!saphiVideo || saphiVideo.paused || saphiVideo.ended || tvSection || saphiVideo.error) {
+    root.removeAttribute('data-hide-cursor');
+  } else if (pointerMoved && !tvMotion) {
+    root.removeAttribute('data-hide-cursor');
+    tvCursorTimer=setTimeout(function(){tvSyncCursor(false);},1600);
+  } else if (!root.hasAttribute('data-hide-cursor')) {
+    root.setAttribute('data-hide-cursor','1');
+  }
+}
 function tvWakePad() {
+  tvSyncCursor(false);
   tvPad.style.visibility='visible';
   clearTimeout(tvFade);
   if (saphiVideo && !saphiVideo.paused) tvFade=setTimeout(function(){tvPad.style.visibility='hidden';},4100);
@@ -6346,6 +6364,7 @@ window.addEventListener('mousemove',function(e) {
   var x=e.clientX,y=e.clientY,now=Date.now(),gap=now-tvMoveAt,px=tvX,py=tvY;
   tvMoveAt=now;tvX=x;tvY=y;
   if (saphiVideo && (gap>250 || tvPad.style.visibility==='hidden')) tvWakePad();
+  if (saphiVideo && !tvMotion) tvSyncCursor(true);
   if (!tvMotion || tvEditing() || tvPad.contains(e.target) || now-tvLastKey<300 || px==null) {
     tvStartX=x;tvStartY=y;return;
   }

@@ -57,4 +57,6 @@ html[data-tv-playing] #tvPad button:last-child{font-size:1.42vw}
 #tvOptions nav button{margin:.3vw .5vw .3vw 0;font-size:1.2vw}
 html[data-motion] #tvOptions{pointer-events:none}
 html[data-motion] #tvOptions button:not(.picked):hover{color:#f4f4f9;background:transparent}
-html[data-motion] #tvPad button{cursor:pointer!important}
+/* Keep the pointer invisible over the video, canvas, captions and control bar. */
+html[data-tv-playing][data-hide-cursor],
+html[data-tv-playing][data-hide-cursor] *{cursor:none!important}

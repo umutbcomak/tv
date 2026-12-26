@@ -3,7 +3,7 @@
 // It also loads independently of any stale Application Cache entry for the home page.
 var tvRemoteEntry = /\/r\/(?:index\.html)?$/.test(location.pathname);
 if (tvRemoteEntry) lsRawSet('saphiMotion','1');
-var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','0') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
+var tvMotion = tvRemoteEntry || lsRaw('saphiMotion','1') === '1', tvLastKey = 0, tvMoveAt = 0, tvStepAt = 0;
 var tvX, tvY, tvStartX, tvStartY, tvLastDirection, tvFade;
 var tvPad = document.createElement('div');
 tvPad.id = 'tvPad';
@@ -58,7 +58,22 @@ function tvDrawPad() {
   toggle.setAttribute('title',tvMotion?'Switch to pointer':'Turn on remote mode');
   tvWakePad();
 }
+// Keep receiving SAPHI's mouse movements as remote input even with the cursor hidden.
+var tvCursorTimer;
+function tvSyncCursor(pointerMoved) {
+  var root = document.documentElement;
+  clearTimeout(tvCursorTimer);
+  if (!saphiVideo || saphiVideo.paused || saphiVideo.ended || tvSection || saphiVideo.error) {
+    root.removeAttribute('data-hide-cursor');
+  } else if (pointerMoved && !tvMotion) {
+    root.removeAttribute('data-hide-cursor');
+    tvCursorTimer=setTimeout(function(){tvSyncCursor(false);},1600);
+  } else if (!root.hasAttribute('data-hide-cursor')) {
+    root.setAttribute('data-hide-cursor','1');
+  }
+}
 function tvWakePad() {
+  tvSyncCursor(false);
   tvPad.style.visibility='visible';
   clearTimeout(tvFade);
   if (saphiVideo && !saphiVideo.paused) tvFade=setTimeout(function(){tvPad.style.visibility='hidden';},4100);
@@ -69,6 +84,7 @@ window.addEventListener('mousemove',function(e) {
   var x=e.clientX,y=e.clientY,now=Date.now(),gap=now-tvMoveAt,px=tvX,py=tvY;
   tvMoveAt=now;tvX=x;tvY=y;
   if (saphiVideo && (gap>250 || tvPad.style.visibility==='hidden')) tvWakePad();
+  if (saphiVideo && !tvMotion) tvSyncCursor(true);
   if (!tvMotion || tvEditing() || tvPad.contains(e.target) || now-tvLastKey<300 || px==null) {
     tvStartX=x;tvStartY=y;return;
   }

@@ -76,6 +76,7 @@ function saphiPlay(url, test, key, info) {
     } else saphiTell('Still loading. Press Back to choose another source.',true);
   },20000);
   v.onerror = function(){
+    tvWakePad();
     var msg = 'Cannot play this video (error ' + (v.error ? v.error.code : '?') + ').';
     if (test) { $('lgErr').textContent = msg; saphiClose(); return; }
     saphiTell(msg + '   Press Back.',true);
