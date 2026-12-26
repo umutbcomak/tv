@@ -1,0 +1,1136 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>StremCompat</title>
+<style>
+/* Designed for the 1920x1080 webview. Netflix-like, BIG and clear.
+   RULES LEARNED ON THIS TV: no blurred shadows, no scale animations, transform-only
+   motion, static focus ring, class-based focus (never :focus).
+   Inter is served by local server as WOFF 1: Chromium 38 implements an early WOFF2 draft
+   and rejects current WOFF2 files. Only the 400 and 700 faces exist, so 600 and 800
+   resolve to 700 without synthetic bold.
+   MOTION: focus feedback .12s ease; lists and panels moving .18s and things appearing
+   .3s, both cubic-bezier(.2,.8,.2,1); backdrop and idle fades are deliberately slower. */
+/* Inter in parts: the browser reads one only when a letter of it shows. Latin is the last, for a
+   browser that ignores unicode-range and keeps the last face. */
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-ext-400.woff) format("woff");font-weight:400;font-style:normal;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-ext-700.woff) format("woff");font-weight:700;font-style:normal;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Inter;src:url(/fonts/inter-greek-400.woff) format("woff");font-weight:400;font-style:normal;unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:Inter;src:url(/fonts/inter-greek-700.woff) format("woff");font-weight:700;font-style:normal;unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:Inter;src:url(/fonts/inter-cyrillic-400.woff) format("woff");font-weight:400;font-style:normal;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;src:url(/fonts/inter-cyrillic-700.woff) format("woff");font-weight:700;font-style:normal;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-400.woff) format("woff");font-weight:400;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-700.woff) format("woff");font-weight:700;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+html,body{margin:0;padding:0;width:100%;height:100%;background:#0a0a0b;color:#fff;font-family:Inter,Arial,"Helvetica Neue",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+img{border:0}
+
+/* A single cropped hero region makes the deliberately downscaled TV artwork look sharper.
+   The two existing layers are retained only on UM4 for the already-tested crossfade; UJ3
+   still decodes one texture. Static gradients blend the edge without GPU-heavy blur. */
+#bg,#bg2{position:fixed;top:0;left:38%;right:0;height:62%;background-size:cover;background-position:center top;opacity:0;transition:opacity .2s ease}
+#bg.on,#bg2.on{opacity:.86}
+#bgshade{position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(10,10,11,0) 26%,rgba(10,10,11,.25) 38%,rgba(10,10,11,.6) 49%,rgba(10,10,11,.88) 57%,#0a0a0b 61%),linear-gradient(to right,#0a0a0b 38%,rgba(10,10,11,.9) 44%,rgba(10,10,11,.66) 51%,rgba(10,10,11,.36) 59%,rgba(10,10,11,.14) 67%,rgba(10,10,11,0) 76%);transition:opacity .5s ease}
+/* Details use the same split composition, but allow the art to reach lower behind episodes. */
+body.featured #bg,body.featured #bg2{left:18%;height:86%}
+body.featured #bg.on,body.featured #bg2.on{opacity:.92}
+body.featured #bgshade{background:linear-gradient(to bottom,rgba(10,10,11,0) 40%,rgba(10,10,11,.35) 58%,rgba(10,10,11,.85) 76%,#0a0a0b 86%),linear-gradient(to right,#0a0a0b 18%,rgba(10,10,11,.86) 26%,rgba(10,10,11,.55) 38%,rgba(10,10,11,.2) 52%,rgba(10,10,11,0) 64%)}
+body.detail #bg,body.detail #bg2{left:34%;height:100%;background-position:center top}
+body.detail #bg.on,body.detail #bg2.on{opacity:.88}
+body.detail #bgshade{background:linear-gradient(to bottom,rgba(10,10,11,.04) 0%,rgba(10,10,11,.04) 46%,rgba(10,10,11,.72) 76%,#0a0a0b 96%),linear-gradient(to right,#0a0a0b 34%,rgba(10,10,11,.92) 41%,rgba(10,10,11,.7) 49%,rgba(10,10,11,.42) 58%,rgba(10,10,11,.16) 69%,rgba(10,10,11,0) 80%)}
+
+/* idle: after a pause the UI just dims a little; nothing melts away. If a trailer is
+   available it plays IN THE BACKDROP SLOT (replacing the poster art) with the exact same
+   vignette + smooth edges, so it reads as the cover art coming to life. */
+#topnav,#dWrap,#heroTitle,#heroLogo,#heroMeta,#heroDesc{transition:opacity .9s ease}
+body.idle #topnav,body.idle #hero,body.idle #rowsClip,body.idle #dWrap{opacity:.82}
+body.idle.featured #hero{opacity:1}
+body.trailer #bg.on,body.trailer #bg2.on{opacity:0}
+/* trailer playing: everything on the upper half melts to near-nothing; only the title
+   cover-art/logo stays (~.78). Smooth .9s fades. */
+body.trailer #hero{opacity:1}
+body.trailer #topnav{opacity:.16}
+body.trailer #heroMeta,body.trailer #heroDesc{opacity:.1}
+body.trailer #heroTitle,body.trailer #heroLogo{opacity:.78}
+/* first row overlaps the trailer -> very low; the rows below it stay readable at .75 */
+body.trailer #rowsClip{opacity:1}
+body.trailer #rows .row{opacity:.75}
+body.trailer #rows .row:first-child{opacity:.14}
+body.trailer #dWrap{opacity:.14}
+
+/* ---------- compact icon-only sidebar ----------
+   A fixed rail never reflows or covers content. The remote focus is communicated by
+   shape and colour, keeping paint work cheap on old Chromium. */
+#topnav{position:fixed;top:0;left:0;bottom:0;width:128px;z-index:20;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;background:linear-gradient(to right,rgba(10,10,11,.92),rgba(10,10,11,.6) 70%,rgba(10,10,11,0))}
+/* the profile in use, at the top: OK switches profiles (Nuvio) or opens the account */
+#chipProfile{position:absolute;top:34px;left:34px;width:60px;height:60px;margin:0;border-radius:50%}
+#chipProfile.f{background:transparent}
+.face{width:52px;height:52px;border-radius:50%;overflow:hidden;text-align:center;line-height:52px;font-size:24px;font-weight:800;color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.face img{width:100%;height:100%;display:block}
+#chipProfile.f .face{box-shadow:0 0 0 4px #fff}
+/* leaving the app, at the bottom (Back on Home asks the same) */
+#chipExit{position:absolute;bottom:34px;left:34px;margin:0}
+/* a newer version, above leaving the app (boot.js) */
+#chipUpdate{display:none;position:absolute;bottom:98px;left:34px;margin:0}
+body.hasupdate #chipUpdate{display:-webkit-flex;display:flex}
+/* Login is intentionally standalone: navigation and the decorative watermark only
+   become relevant after an account is connected. */
+body.login #topnav,body.login #logobg{display:none}
+.chip{position:relative;width:60px;height:56px;margin:4px 0;border-radius:14px;color:rgba(255,255,255,.6);background:transparent;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;box-sizing:border-box;transition:background .12s ease,color .12s ease}
+.chip svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;-webkit-flex:none;flex:none}
+.navlabel{display:block;position:absolute;left:84px;top:50%;margin-top:-17px;line-height:34px;font-size:26px;font-weight:700;color:rgba(255,255,255,.72);white-space:nowrap;pointer-events:none;opacity:0;-webkit-transform:translateX(-10px);transform:translateX(-10px);transition:opacity .18s cubic-bezier(.2,.8,.2,1),transform .18s cubic-bezier(.2,.8,.2,1)}
+/* while the menu has focus the labels appear over a darker panel, without moving the page */
+#topnav:before{content:"";position:absolute;top:0;left:0;bottom:0;width:480px;z-index:-1;background:linear-gradient(to right,rgba(10,10,11,.98) 62%,rgba(10,10,11,0));opacity:0;pointer-events:none;transition:opacity .18s cubic-bezier(.2,.8,.2,1)}
+body.navopen #topnav:before{opacity:1}
+body.navopen .navlabel{opacity:1;-webkit-transform:none;transform:none}
+.chip.cur .navlabel{color:#fff}
+.chip.f .navlabel{color:#fff}
+/* the section on screen is a white square, as on the big streaming apps; while the menu has
+   the focus the white goes to the item under it */
+.chip.cur{background:#fff;color:#0a0a0b}
+body.navopen .chip.cur{background:rgba(255,255,255,.14);color:#fff}
+.chip.f,body.navopen .chip.f{background:#fff;color:#0a0a0b}
+
+/* ---------- screens ---------- */
+.scr{position:fixed;top:0;left:0;right:0;bottom:0;display:none}
+.scr.on{display:block;-webkit-animation:scrIn .18s cubic-bezier(.2,.8,.2,1);animation:scrIn .18s cubic-bezier(.2,.8,.2,1)}
+body.lowmem .scr.on{-webkit-animation:none;animation:none}
+@-webkit-keyframes scrIn{from{opacity:0}to{opacity:1}}
+@keyframes scrIn{from{opacity:0}to{opacity:1}}
+
+/* ---------- home hero ---------- */
+#hero{position:absolute;top:70px;left:176px;width:36%;z-index:5}
+/* the logo or title box has a fixed height and its content sits at the bottom, so the
+   meta line and synopsis keep their place while the focus moves between titles */
+#heroLogo{width:420px;height:122px;object-fit:contain;object-position:left bottom;display:none}
+#heroTitle{height:122px;overflow:hidden;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:flex-end;justify-content:flex-end;font-size:60px;font-weight:800;line-height:1.04;letter-spacing:-1px}
+#heroTitle.long{font-size:44px}
+#heroMeta{margin-top:16px;height:32px;line-height:32px;font-size:24px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden}
+#heroMeta span{margin-right:24px}
+#heroMeta .where{color:#fff;font-weight:700}
+#heroMeta .imdb{display:inline-block;margin-left:8px;padding:0 5px;border-radius:4px;background:#f5c518;color:#111;font-size:16px;font-weight:800;line-height:22px;vertical-align:2px}
+/* two lines ending in an ellipsis instead of a sentence cut in half */
+#heroDesc{margin-top:12px;font-size:25px;line-height:1.45;color:rgba(255,255,255,.78);max-height:73px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.card .rank{position:absolute;left:10px;top:4px;font-size:72px;line-height:1;font-weight:900;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.85),0 0 2px #000;pointer-events:none}
+#heroCast{display:none}
+/* Home's featured titles (spotlight.js): the same hero, larger and lower, with the rows below
+   it. Only transforms move, so the TV slides the layers without drawing them again. */
+#hero,#rowsClip{transition:opacity .9s ease,transform .3s cubic-bezier(.2,.8,.2,1)}
+body.featured #hero{width:52%;-webkit-transform:translateY(270px);transform:translateY(270px)}
+body.featured #heroLogo{width:560px;height:160px}
+body.featured #heroTitle{height:160px;font-size:76px}
+body.featured #heroTitle.long{font-size:56px}
+body.featured #heroMeta{height:38px;line-height:38px;font-size:28px}
+body.featured #heroDesc{font-size:30px;max-height:87px}
+body.featured #heroTitle,body.featured #heroMeta,body.featured #heroDesc,body.featured #heroGenres{text-shadow:0 2px 12px rgba(0,0,0,.6)}
+body.featured #rowsClip{-webkit-transform:translateY(440px);transform:translateY(440px)}
+#heroGenres,#heroBtn,#heroDots{display:none}
+body.featured #heroGenres{display:block;margin-top:14px;height:34px;line-height:34px;font-size:26px;font-weight:600;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden}
+body.featured #heroBtn{display:inline-block;margin-top:28px;padding:0 36px;height:64px;line-height:64px;border-radius:32px;background:#fff;color:#0a0a0b;font-size:26px;font-weight:700}
+body.featured.navopen #heroBtn{background:rgba(255,255,255,.16);color:#fff}
+body.featured #heroDots{display:block;position:absolute;left:1500px;bottom:27px;height:10px;white-space:nowrap}
+#heroDots span{display:inline-block;vertical-align:top;width:10px;height:10px;margin-right:8px;border-radius:5px;background:rgba(255,255,255,.35)}
+#heroDots span.on{width:30px;background:#fff}
+#heroDesc.paging{display:block;-webkit-line-clamp:none;max-height:none}
+
+/* ---------- rows ---------- */
+#rowsClip{position:absolute;top:396px;left:128px;right:0;bottom:0;overflow:hidden}
+/* Calendar and Channels: their title on top and the rows under it, no hero */
+#boardTitle{display:none;position:absolute;top:58px;left:176px;font-size:50px;font-weight:800}
+body.plainboard #boardTitle{display:block}
+body.plainboard #hero{display:none}
+body.plainboard #rowsClip{top:150px}
+#rows{position:absolute;top:0;left:0;right:0}
+.row{padding:14px 0 26px 48px;opacity:0;transform:translateY(16px);transition:opacity .3s cubic-bezier(.2,.8,.2,1),transform .3s cubic-bezier(.2,.8,.2,1)}
+.row.in{opacity:1;transform:none}
+#boardMsg{position:absolute;top:420px;left:176px;right:48px;display:none;font-size:29px;line-height:1.5;color:rgba(255,255,255,.7)}
+.rowtitle{font-size:26px;font-weight:700;margin:0 0 14px 2px;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80%}
+.cards{white-space:nowrap}
+.cards.snap{transition:none} /* while holding a direction: steps snap, no animation lag */
+.card{display:inline-block;vertical-align:top;position:relative;width:264px;height:396px;margin-right:24px;border-radius:12px;background:#1a1a1c;overflow:hidden;transition:none}
+.card img{width:100%;height:100%;border-radius:12px}
+.card .nm{position:absolute;top:0;left:0;right:0;bottom:0;padding:16px;font-size:28px;line-height:1.3;white-space:normal;color:rgba(255,255,255,.9)}
+.titlelabel{position:absolute;left:0;right:0;bottom:0;padding:34px 15px 13px;font-size:24px;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.92));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.tunder{overflow:visible;margin-bottom:36px}
+.card.tunder .titlelabel{top:100%;bottom:auto;background:none;padding:9px 4px 0;font-size:20px;color:#e6e6e6}
+.card.f{box-shadow:0 0 0 3px #0a0a0b,0 0 0 7px #fff !important;z-index:6;transform:translateY(-6px)}
+.card.wide{width:430px;height:242px}
+/* Home and Library show more titles at once; the grids keep the larger cards */
+#rows .card{width:232px;height:348px;margin-right:20px}
+#rows .card.wide{width:400px;height:225px}
+.card.more{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.morelbl{position:absolute;top:50%;left:0;right:0;margin-top:-20px;text-align:center;font-size:30px;font-weight:700;color:rgba(255,255,255,.85)}
+.card.noart{background:linear-gradient(155deg,#222225 0%,#11161d 72%)}
+.card.noart .nm{top:auto;padding:20px 18px;font-size:27px;font-weight:700;line-height:1.25;color:#fff}
+.card.wide.noart .nm,.card.labeled.noart .nm{display:none !important}
+/* a Collections folder tile as Nuvio's TV app draws it: the cover fills the tile, true to its shape
+   (poster 2:3, square 1:1, wide 16:9, all as wide as a poster or 16:9 of it), the name inside at the
+   bottom, the focus a white ring and a slight growth */
+.card.folder,#rows .card.folder{height:348px;background:transparent;overflow:visible}
+.card.folder .fart{position:absolute;left:0;right:0;top:0;bottom:0;border-radius:12px;overflow:hidden;background:#1a1a1c;text-align:center}
+.card.folder .fart img{width:100%;height:100%;object-fit:cover}
+.card.folder .fglyph{position:absolute;left:0;right:0;top:50%;margin-top:-0.6em;font-size:58px;font-weight:800;color:rgba(255,255,255,.85)}
+.card.folder .flabel{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;font-size:21px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:0 0 12px 12px;background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,0))}
+.card.folder.f{box-shadow:none !important;transform:none;z-index:6}
+.card.folder.f .fart{box-shadow:0 0 0 4px #fff;transform:scale(1.04)}
+.card.folder.f-poster,#rows .card.folder.f-poster{width:232px;height:348px}
+.card.folder.f-square,#rows .card.folder.f-square{width:232px;height:232px}
+.card.folder.f-wide,#rows .card.folder.f-wide{width:412px;height:232px}
+.card.ph{background:rgba(255,255,255,.085)}
+.pbar{position:absolute;left:14px;right:14px;bottom:12px;height:6px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.pbar div{height:100%;background:#fff}
+.cwlabel .sub{margin-top:3px;font-size:21px;font-weight:400;color:rgba(255,255,255,.76);overflow:hidden;text-overflow:ellipsis}
+.cwlabel .sub.next{color:#fff;font-weight:600}
+.cwlabel{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 28px;font-size:25px;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.86));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbadge{position:absolute;top:12px;right:12px;width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;z-index:3}
+.wbadge svg{width:26px;height:26px;fill:currentColor}
+.ep .th .wbadge{top:8px;right:8px;width:38px;height:38px}
+.ep .th .wbadge svg{width:23px;height:23px}
+
+/* ---------- detail ---------- */
+#dWrap{position:absolute;top:60px;left:176px;right:64px;bottom:0}
+/* fixed boxes: the logo is fitted inside, so its shape never moves what follows */
+#dLogo{width:480px;height:150px;object-fit:contain;object-position:left bottom;display:none}
+#dTitle{font-size:68px;font-weight:800;max-width:62%;line-height:1.05;letter-spacing:-1px}
+#dMeta{margin-top:18px;font-size:26px;color:rgba(255,255,255,.76)}
+#dMeta span{margin-right:24px}
+#dMeta .imdb{display:inline-block;margin-left:8px;padding:0 5px;border-radius:4px;background:#f5c518;color:#111;font-size:17px;font-weight:800;line-height:23px;vertical-align:2px}
+#dInfo{margin-top:12px;font-size:24px;color:rgba(255,255,255,.72);max-width:62%}
+#dInfo div{margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dInfo .facts{font-size:22px;color:rgba(255,255,255,.6)}
+#dInfo .awards{font-size:23px;color:rgba(245,197,24,.86)}
+body #dDesc.paging,body.series-episode #dDesc.paging{display:block;-webkit-line-clamp:none;max-height:none}
+#dDesc .tpg,#heroDesc .tpg{display:block;transition:transform .6s ease}
+#dDesc{margin-top:12px;font-size:27px;line-height:1.45;color:rgba(255,255,255,.78);max-width:60%;max-height:236px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6}
+#dBtns{margin-top:32px}
+.btn{display:-webkit-inline-flex;display:inline-flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;box-sizing:border-box;height:64px;margin-right:12px;border-radius:32px;font-size:26px;font-weight:700;vertical-align:top;background:rgba(255,255,255,.1);color:rgba(255,255,255,.9);transition:background .12s ease}
+.btn svg{width:30px;height:30px;fill:currentColor;-webkit-flex:none;flex:none}
+.btn .bl{margin-left:10px;white-space:nowrap}
+.btn.main{padding:0 36px 0 26px}
+/* round at rest, with the label only while focused: fewer words on screen at once */
+.btn.ico{width:64px}
+.btn.ico .bl{display:none}
+.btn.ico.f{width:auto;padding:0 28px 0 20px}
+.btn.ico.f .bl{display:inline}
+.btn.f{background:#fff;color:#0c0b11}
+#dSeasons{margin-top:30px;display:none}
+.schip{display:inline-block;padding:10px 24px;margin-right:10px;border-radius:24px;font-size:22px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.72)}
+.schip.cur{background:rgba(255,255,255,.14);color:#fff}
+.schip.f{background:#fff;color:#0c0b11;font-weight:700}
+.schip.arrow{min-width:24px;padding-left:15px;padding-right:15px;text-align:center}
+.schip.selector{min-width:190px;text-align:center}
+/* the episodes run to the edge of the screen, like the rows on Home */
+#dEps{margin-top:24px;margin-right:-64px;height:330px;overflow:hidden;display:none;white-space:nowrap;padding:7px 7px 0}
+#dEpsInner{transition:transform .18s cubic-bezier(.2,.8,.2,1);white-space:nowrap}
+.ep{display:inline-block;vertical-align:top;width:430px;height:286px;border-radius:12px;margin-right:24px;background:transparent;overflow:hidden;white-space:normal;transition:transform .12s ease,background .12s ease}
+.ep .th{width:430px;height:242px;border-radius:12px;background:#0d0d0e;-webkit-flex:none;flex:none;overflow:hidden;position:relative}
+.ep .th img{width:100%;height:100%;border-radius:12px;object-fit:cover}
+.ep .th.fallback img{opacity:.52}
+/* Settings > Spoilers: the picture of an episode not watched yet, blurred */
+.ep .th.spoil img{-webkit-filter:blur(18px);filter:blur(18px);-webkit-transform:scale(1.2);transform:scale(1.2)}
+.epbadge{position:absolute;left:10px;top:10px;z-index:2;padding:5px 11px;border-radius:7px;background:rgba(0,0,0,.72);color:#fff;font-size:20px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.ep .th .pbar{z-index:2}
+.epdate{position:absolute;left:10px;bottom:26px;z-index:2;padding:5px 11px;border-radius:7px;background:rgba(0,0,0,.6);color:#fff;font-size:22px}
+.eprating{position:absolute;right:10px;bottom:26px;z-index:2;padding:5px 9px 5px 11px;border-radius:7px;background:rgba(0,0,0,.6);color:#fff;font-size:22px;font-weight:700}
+.eprating b{display:inline-block;margin-left:7px;padding:0 4px;border-radius:3px;background:#f5c518;color:#111;font-size:17px;font-weight:800;line-height:22px;vertical-align:2px}
+.ep .th:after{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.5));border-radius:0 0 10px 10px;pointer-events:none}
+.ep .bd{padding:10px 8px;min-width:0}
+.ep .t{font-size:23px;color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep.f{background:rgba(255,255,255,.1);box-shadow:0 0 0 4px #fff;transform:translateY(-4px)}
+.ep.f .t{color:#fff}
+.ep.w .t{color:rgba(255,255,255,.55)}
+body.series-episode #dLogo{width:420px;height:116px}
+body.series-episode #dTitle{font-size:54px}
+body.series-episode #dMeta{margin-top:14px;font-size:27px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* fixed height: the episode row must not move up and down with each synopsis length */
+body.series-episode #dDesc{margin-top:10px;max-width:80%;height:72px;max-height:none;line-height:1.5;font-size:24px;color:rgba(255,255,255,.72);-webkit-line-clamp:2}
+body.series-episode #dSeasons{margin-top:24px}
+
+/* ---------- streams overlay ---------- */
+#streams{position:fixed;top:100px;right:0;bottom:0;width:800px;background:rgba(17,17,19,.98);z-index:40;display:none;padding:30px 54px 30px 34px;box-sizing:border-box}
+/* the poster would stick out above the panel */
+#streams h3{display:inline-block;margin:0 0 8px;font-size:38px}
+#stBest{display:none;margin-left:20px;padding:7px 18px 7px 12px;border-radius:20px;font-size:20px;font-weight:600;vertical-align:6px;color:rgba(255,255,255,.9);background:rgba(255,255,255,.1);cursor:pointer}
+#stBest svg{width:20px;height:20px;margin-right:6px;vertical-align:-3px;fill:currentColor}
+#stBest.f{background:#fff;color:#0c0b11}
+#stSub{font-size:26px;color:rgba(255,255,255,.72);margin-bottom:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stChips{position:relative;white-space:nowrap;overflow:hidden;margin-bottom:8px}
+.stchip{display:inline-block;padding:12px 28px;margin-right:12px;border-radius:28px;font-size:25px;font-weight:600;background:rgba(255,255,255,.10);color:rgba(255,255,255,.8)}
+.stchip.cur{background:rgba(255,255,255,.22);color:#fff}
+.stchip.f{background:#fff;color:#0c0b11}
+#stAddons{display:none;position:relative;white-space:nowrap;overflow:hidden;margin:2px 0 10px}
+.sttab{display:inline-block;padding:8px 12px 7px;margin-right:10px;border-radius:8px;font-size:22px;font-weight:600;color:rgba(255,255,255,.6);border-bottom:3px solid transparent}
+.sttab.cur{color:#fff;border-bottom-color:rgba(255,255,255,.8);border-radius:8px 8px 0 0}
+.sttab.f{background:#fff;color:#0c0b11;border-bottom-color:#fff;border-radius:8px}
+#stLang{display:none;position:absolute;top:36px;right:54px;padding:7px 18px;border-radius:20px;font-size:20px;font-weight:600;color:rgba(255,255,255,.72);box-shadow:inset 0 0 0 2px rgba(255,255,255,.16);cursor:pointer}
+#stLang.cur{color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
+#stLang.f{background:#fff;color:#0c0b11;box-shadow:none}
+#stClip{position:absolute;top:224px;left:34px;right:54px;bottom:30px;overflow:hidden}
+#stInner{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.st{padding:24px 26px;border-radius:12px;margin-bottom:12px;transition:background .12s ease}
+.st .a{font-size:29px;font-weight:700;color:#fff}
+.st .rec{margin-bottom:8px;font-size:20px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#8ee3ad}
+.st.f .rec{color:#fff}
+.st .tags{margin-top:9px}
+.tg{display:inline-block;padding:4px 11px;margin:0 8px 6px 0;border-radius:6px;background:rgba(255,255,255,.1);font-size:20px;font-weight:700;color:rgba(255,255,255,.9)}
+.tg.q{background:rgba(255,255,255,.2);color:#fff}
+.tg.lang{background:rgba(142,227,173,.16);color:#bff0d0}
+.st.f .tg.lang{background:rgba(255,255,255,.24);color:#fff}
+.tg.sublang{background:transparent;color:rgba(255,255,255,.75);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+.st.f .tg.sublang{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+/* Dolby Vision, Atmos, IMAX…: outlined in white, letter-spaced, apart from the plain tags */
+.tg.fx{background:transparent;color:#fff;letter-spacing:1px;font-size:19px;line-height:23px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.st.f .tg.fx{background:#0a0a0b;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.tg.size,.tg.seed{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+.st.f .tg{background-color:rgba(255,255,255,.24);color:#fff}
+.st.f .tg.q{background:#fff;color:#0a0a0b}
+/* a debrid cache that starts at once, where the release comes from, and a camera copy */
+.tg.cached{background:rgba(48,209,88,.2);color:#9ff0b4;padding-left:30px;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239ff0b4' d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:7px 50%;background-size:20px 20px}
+.st.f .tg.cached{background-color:#30d158;color:#06210f;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2306210f' d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E")}
+.tg.src{background:transparent;color:rgba(255,255,255,.8);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+.tg.warn{background:rgba(255,159,10,.2);color:#ffc46b}
+.st .compat{margin-top:7px;font-size:21px;font-weight:700;color:#ffbd7a}
+.st.f .a,.st.f .b{color:#fff}
+/* the file name takes one line, and two on the focused source */
+.st .b{margin-top:9px;font-size:26px;line-height:1.4;color:rgba(255,255,255,.72);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.st.f .b{max-height:73px;color:#fff;white-space:normal;word-break:break-word}
+.st.f{background:#2a303a;box-shadow:inset 0 0 0 3px #fff}
+.stmsg{padding:22px;font-size:27px;color:rgba(255,255,255,.75)}
+.chip,.card,.btn,.schip,.ep,.stchip,.st,.cwmi,.set,.addon,#aBtns span,#lgBtn,#lgLang,#lgProv span{cursor:pointer}
+
+/* ---------- continue-watching long-press menu ---------- */
+#cwm{position:fixed;top:0;right:0;bottom:0;width:600px;background:rgba(17,17,19,.98);z-index:45;display:none;padding:56px 44px;box-sizing:border-box}
+#cwmTitle{font-size:40px;font-weight:800;margin-bottom:8px;max-height:110px;overflow:hidden}
+#cwmSub{font-size:24px;color:rgba(255,255,255,.72);margin-bottom:34px}
+#cwmItems{position:relative;overflow:hidden}
+.cwmi{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:23px 30px;border-radius:12px;font-size:30px;font-weight:600;margin-bottom:10px;background:rgba(255,255,255,.05);transition:background .12s ease}
+.cwmi svg{width:34px;height:34px;margin-right:22px;-webkit-flex:none;flex:none;fill:currentColor;opacity:.92}
+.cwmi.f{background:#fff;color:#0c0b11}
+
+/* ---------- similar ---------- */
+#simWrap{position:absolute;top:58px;left:176px;right:0;bottom:0}
+#simTitle{font-size:44px;font-weight:800;margin-bottom:26px}
+#simClip{position:absolute;top:104px;left:-14px;right:0;bottom:0;overflow:hidden;padding-left:14px}
+#simGrid{padding:16px 0 0 14px;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#simGrid .card{margin-bottom:26px}
+#simGrid .card.tunder{margin-bottom:62px}
+
+/* ---------- idle trailer layer (top area only; #bgshade vignettes it into black) ---------- */
+#bgv{position:fixed;top:0;left:0;width:100%;height:74%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+#bgv.on{opacity:1}
+
+/* ---------- discover ---------- */
+#discWrap{position:absolute;top:48px;left:176px;right:48px;bottom:0}
+#discTitle{font-size:52px;font-weight:800;margin-bottom:20px}
+#discFilters{white-space:nowrap;height:66px;overflow:visible;position:relative;z-index:12}
+.frow{display:inline-block;white-space:nowrap;margin-right:14px;position:relative;vertical-align:top}
+.fchip{display:inline-block;padding:13px 54px 13px 30px;margin-right:10px;border-radius:13px;font-size:25px;font-weight:600;background:rgba(255,255,255,.09);color:rgba(255,255,255,.82);position:relative}
+.fchip:after{content:"";position:absolute;right:23px;top:50%;margin-top:-3px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid currentColor;opacity:.72}
+.fchip.open:after{border-top:0;border-bottom:7px solid currentColor}
+.fchip.cur{background:rgba(255,255,255,.22);color:#fff}
+.fchip.f{background:#fff;color:#0c0b11}
+.fmenu{position:absolute;left:0;top:58px;min-width:270px;max-height:420px;overflow:hidden;padding:8px;background:rgba(20,20,22,.99);border:1px solid rgba(255,255,255,.12);border-radius:13px;box-shadow:0 14px 38px rgba(0,0,0,.58);z-index:20;box-sizing:border-box}
+.fopt{position:relative;padding:14px 40px 14px 18px;border-radius:9px;font-size:23px;color:rgba(255,255,255,.86)}
+.fopt.cur:after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-5px;border-radius:50%;background:#fff}
+.fopt.f{background:#fff;color:#0c0b11}
+#discGridClip{position:absolute;top:142px;left:-7px;right:0;bottom:0;overflow:hidden;padding:18px 7px 7px}
+#discGrid{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#discGrid .card{margin-bottom:24px}
+#discGrid .card.tunder{margin-bottom:60px}
+
+/* ---------- search ---------- */
+#sWrap{position:absolute;top:58px;left:176px;right:48px;bottom:0}
+#sBox{width:528px;padding:22px 32px;font-size:34px;border:0;border-radius:14px;background:rgba(255,255,255,.10);color:#fff;outline:none;box-sizing:border-box}
+#sBox.f{background:rgba(255,255,255,.22);box-shadow:0 0 0 3px #fff}
+#sKeys{position:absolute;top:110px;left:0;width:528px}
+.skey{display:inline-block;vertical-align:top;width:78px;height:62px;margin:0 8px 8px 0;border-radius:10px;background:rgba(255,255,255,.08);text-align:center;line-height:62px;font-size:28px;font-weight:600;color:rgba(255,255,255,.9);transition:background .12s ease}
+.skey.wide{width:164px;font-size:22px}
+.skey.f{background:#fff;color:#0c0b11}
+#sSide{position:absolute;top:0;left:576px;right:0}
+#sHint{margin-top:22px;font-size:25px;color:rgba(255,255,255,.72)}
+#sRecent{margin-top:24px}
+/* typing from the phone: a QR code to the TV's page on the home network */
+#sPhone{display:none;margin-top:30px;-webkit-align-items:center;align-items:center}
+#sPhone.on{display:-webkit-flex;display:flex}
+#sPhoneQr{width:150px;height:150px;-webkit-flex:none;flex:none;border-radius:10px;overflow:hidden;background:#fff}
+#sPhoneQr svg{width:100%;height:100%;display:block}
+#sPhoneText{margin-left:22px;font-size:22px;line-height:1.35;color:rgba(255,255,255,.72);max-width:380px}
+#sRecent .schip{margin-bottom:14px}
+#sRecent .schip.clear{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.2);color:rgba(255,255,255,.7)}
+#sRecent .schip.clear.f{background:#fff;color:#0c0b11;box-shadow:none}
+.sreclbl{margin:0 0 14px 2px;font-size:21px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.7)}
+#sPreview{position:absolute;top:0;right:0;width:720px;height:145px;padding:8px 18px 8px 32px;border-left:1px solid rgba(255,255,255,.10);box-sizing:border-box;display:none;overflow:hidden}
+#spTitle{font-size:34px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spMeta{margin-top:7px;font-size:20px;font-weight:600;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spDesc{margin-top:9px;font-size:20px;line-height:1.35;color:rgba(255,255,255,.72);max-height:54px;overflow:hidden}
+#sRowsClip{position:absolute;top:156px;left:564px;right:0;bottom:0;overflow:hidden}
+#sRows{position:absolute;top:0;left:-36px;right:0;padding-top:26px}
+
+/* ---------- settings / account ---------- */
+/* Settings: the groups on the left, the chosen group's options as cards on the right */
+#setWrap{position:absolute;top:0;left:176px;right:0;bottom:0;overflow:hidden}
+/* a text typed in the middle of the screen (text-panel.js) */
+#txPanel{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,6,7,.92);z-index:96}
+#txCard{width:1560px;margin:8vh auto 0;padding:40px 46px;background:#151517;border:1px solid rgba(255,255,255,.1);border-radius:22px;box-sizing:border-box}
+#txTitle{font-size:36px;font-weight:800}
+#txMain{margin-top:24px;white-space:nowrap}
+#txLeft{display:inline-block;vertical-align:top;width:1060px;white-space:normal}
+#txBox{display:block;width:100%;padding:20px 24px;border:0;border-radius:14px;background:#2a2a2d;color:#fff;font-size:28px;font-family:inherit;outline:none;box-sizing:border-box}
+#txBox.f,#txBox:focus{box-shadow:inset 0 0 0 3px #fff}
+#txKeys{margin-top:18px}
+#txKeys .skey{width:80px;height:60px;line-height:60px;margin:0 8px 8px 0;font-size:26px}
+#txKeys .skey.wide{width:auto;min-width:80px;padding:0 14px;font-size:22px;box-sizing:border-box}
+#txHint{margin-top:10px;font-size:20px;color:rgba(255,255,255,.55)}
+#txPhone{display:inline-block;vertical-align:top;width:380px;margin-left:40px;white-space:normal;text-align:center}
+#txQr svg{width:300px;height:300px;background:#fff;border-radius:14px;padding:14px;box-sizing:border-box}
+#txPhoneText{margin-top:14px;font-size:21px;line-height:1.35;color:rgba(255,255,255,.8)}
+#txPhoneUrl{margin-top:8px;font-size:17px;color:rgba(255,255,255,.45);word-break:break-all}
+#txSuggestTitle{margin-top:24px;font-size:22px;font-weight:700;color:rgba(255,255,255,.7)}
+#txSuggest{margin-top:12px}
+#txSuggest .schip{margin:0 12px 12px 0}
+/* ---------- a Collections folder (folder.js) ---------- */
+#fdCover{position:absolute;top:0;left:128px;right:0;height:300px;width:calc(100% - 128px);object-fit:cover;opacity:.55;-webkit-mask-image:linear-gradient(#000 40%,transparent)}
+#fdWrap{position:absolute;top:58px;left:176px;right:48px;bottom:0}
+#scrFolder.covered #fdWrap{top:150px}
+#fdTitle{font-size:50px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fdTabs{margin-top:20px;white-space:nowrap;overflow:hidden}
+#fdTabs .schip{margin-right:12px}
+#fdTabs .schip.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+#fdGridClip{position:absolute;top:150px;left:-7px;right:0;bottom:0;overflow:hidden;padding:18px 7px 7px}
+#fdGrid{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#fdGrid .card{margin-bottom:24px}
+#fdGrid .card.tunder{margin-bottom:60px}
+/* ---------- channels (channels.js) ---------- */
+#tvWrap{position:absolute;top:58px;left:176px;right:48px;bottom:30px}
+#tvTitle{font-size:50px;font-weight:800}
+#tvCats{position:absolute;top:96px;left:0;width:420px;bottom:0;overflow:hidden}
+.tvcat{height:66px;margin-bottom:8px;padding:0 22px;border-radius:12px;line-height:66px;font-size:25px;font-weight:600;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.tvcat b{position:absolute;right:20px;top:0;font-size:21px;font-weight:600;color:rgba(255,255,255,.45)}
+.tvcat.act{color:#fff}
+.tvcat.on{background:rgba(255,255,255,.1);color:#fff}
+.tvcat.f{background:#fff;color:#0c0b11}
+.tvcat.f b{color:rgba(12,11,17,.55)}
+#tvList{position:absolute;top:96px;left:450px;right:0;bottom:0;overflow:hidden}
+.tvch{height:112px;margin-bottom:10px;padding:0 20px;border-radius:14px;background:rgba(255,255,255,.04);white-space:nowrap}
+.tvch.f{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 3px #fff}
+.tvlogo{display:inline-block;vertical-align:middle;width:120px;height:78px;margin:12px 22px 0 0;border-radius:10px;background:rgba(255,255,255,.08);text-align:center;line-height:78px;font-size:32px;font-weight:800;color:rgba(255,255,255,.5);overflow:hidden}
+.tvlogo img{max-width:110px;max-height:70px;vertical-align:middle}
+.tvtext{display:inline-block;vertical-align:middle;width:calc(100% - 150px);margin-top:5px;white-space:normal}
+.tvname{font-size:26px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvnow{margin-top:4px;font-size:21px;color:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvnext{margin-top:2px;font-size:20px;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvbar{width:260px;height:4px;margin-top:6px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.tvbar i{display:block;height:100%;background:#fff}
+.tvempty{padding:30px 6px;font-size:24px;color:rgba(255,255,255,.6)}
+#tvMsg{position:absolute;top:110px;left:450px;right:0;font-size:24px;line-height:1.4;color:rgba(255,255,255,.72)}
+#setTitle{position:absolute;top:56px;left:4px;font-size:50px;font-weight:800;letter-spacing:-.5px}
+#setCats{position:absolute;top:152px;left:0;width:330px}
+.setcat{padding:13px 24px;margin-bottom:6px;border-radius:12px;font-size:27px;font-weight:600;color:rgba(255,255,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setcat.cur{color:#fff;background:rgba(255,255,255,.1)}
+.setcat.f{background:#fff;color:#12101a}
+#setPane{position:absolute;top:152px;left:390px;right:64px;bottom:0;overflow:hidden}
+/* the options of the subtitles' look, under a line drawn with them on something light and dark */
+#setPreview{display:none;position:absolute;top:152px;left:390px;right:64px;max-width:1156px;height:250px;border-radius:16px;overflow:hidden;background:#39434f;background:linear-gradient(to right,#141a24,#55687c 55%,#d8d2c4)}
+#setPreview div{position:absolute;left:0;right:0;text-align:center;line-height:1.35;white-space:nowrap}
+#setPreview span{display:inline-block}
+#setWrap.preview #setPreview{display:block}
+#setWrap.preview #setPane{top:422px}
+#setInner{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#setAcct{padding:20px 26px;border-radius:16px;background:rgba(255,255,255,.06);margin-bottom:18px;max-width:1100px}
+#setAcct .em{font-size:32px;font-weight:700}
+#setAcct .pl{margin-top:8px;font-size:24px;color:rgba(255,255,255,.72)}
+.set{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;max-width:1100px;min-height:40px;padding:20px 28px;border-radius:14px;margin-bottom:10px;background:rgba(255,255,255,.07);transition:background .12s ease}
+.set .lb{font-size:27px;font-weight:600;-webkit-flex:1;flex:1}
+.set .vl{font-size:24px;color:rgba(255,255,255,.88);font-weight:700;padding:8px 17px;border-radius:18px;background:rgba(255,255,255,.08)}
+.set .vl:empty{display:none}
+.set.f{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 3px #fff}
+.set.editing{background:#fff;color:#0a0a0b;box-shadow:none}
+.set.editing .vl{background:#0a0a0b;color:#fff}
+.set.act .vl{color:#ff9a9a}
+.set.act.info .vl{color:rgba(255,255,255,.88)}
+/* on and off as a switch */
+.set .vl.sw{display:block;position:relative;width:66px;height:36px;padding:0;border-radius:18px;background:rgba(255,255,255,.24);box-sizing:border-box}
+.vl.sw:after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .12s ease}
+.set .vl.sw.on{background:#fff}
+.vl.sw.on:after{background:#0a0a0b}
+.vl.sw.on:after{left:34px}
+.setdiag.support{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.setdiag.support img{width:220px;height:220px;margin-right:30px;border-radius:10px;background:#fff;padding:12px;-webkit-flex:none;flex:none}
+.setdiag.support p{margin:0 0 14px;color:rgba(255,255,255,.85)}
+.setdiag.support b{color:#fff;font-size:24px}
+.setdiag{max-width:1100px;margin:0 0 12px;padding:14px 26px;border-radius:12px;background:rgba(255,255,255,.05);font-size:22px;line-height:1.6;color:rgba(255,255,255,.75)}
+.sethint{margin:18px 0 0 6px;font-size:22px;color:rgba(255,255,255,.68)}
+.setcat.out{margin-top:28px;color:#ff8a8a}
+.setcat.out.cur{background:rgba(229,72,77,.16);color:#ffb4b4}
+.setcat.out.f{background:#e5484d;color:#fff}
+.set.out{background:rgba(229,72,77,.16)}
+.set.out .lb{color:#ffb4b4}
+.set.out.f{background:#e5484d;box-shadow:none}
+.set.out.f .lb{color:#fff}
+.setgrp{font-size:22px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.5);margin:4px 0 14px 4px}
+
+/* ---------- addons ---------- */
+#aWrap{position:absolute;top:58px;left:176px;right:48px;bottom:40px;overflow:hidden}
+#aHead{height:112px;border-bottom:1px solid rgba(255,255,255,.10);position:relative;padding-right:260px;box-sizing:border-box}
+#aTitle{font-size:50px;font-weight:800;margin-bottom:8px}
+#aHelp{font-size:24px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aBtns{position:absolute;right:0;top:10px}
+/* the store: kinds, then cards three to a row (addons.js addonStore) */
+#aStoreWrap{display:none;position:absolute;top:132px;left:0;right:0;bottom:0}
+#aChips .schip{margin:0 12px 0 0}
+#aChips .schip.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+/* room for the focus ring on the left and above */
+#aGridClip{position:absolute;top:72px;left:0;right:0;bottom:0;overflow:hidden}
+#aGrid{padding:4px 0 0 4px;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.scard{display:inline-block;vertical-align:top;width:calc(33.333% - 24px);height:560px;margin:0 24px 24px 0;border-radius:16px;background:rgba(255,255,255,.05);overflow:hidden}
+.scard.f{box-shadow:0 0 0 4px #fff;background:rgba(255,255,255,.1)}
+.simg{height:190px;background:#1b1b1e;text-align:center;line-height:190px;overflow:hidden}
+.simg img{max-width:70%;max-height:150px;vertical-align:middle}
+.simg.cover img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+.sbody{padding:18px 22px;position:relative;height:332px}
+.sname{font-size:26px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smeta{margin-top:4px;font-size:21px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdesc{margin-top:10px;font-size:22px;line-height:1.38;color:rgba(255,255,255,.78);display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;max-height:183px}
+.sbtn{position:absolute;left:22px;bottom:18px;padding:10px 24px;border-radius:24px;font-size:22px;font-weight:700;background:rgba(255,255,255,.12)}
+.scard.f .sbtn{background:#fff;color:#0c0b11}
+#qrPanel{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,6,7,.92);z-index:97;text-align:center}
+#qrCard{display:inline-block;margin-top:14vh;padding:40px 54px;background:#151517;border:1px solid rgba(255,255,255,.1);border-radius:22px;max-width:760px}
+#qrTitle{font-size:32px;font-weight:800}
+#qrCode svg{width:320px;height:320px;margin-top:24px;background:#fff;border-radius:14px;padding:14px;box-sizing:border-box}
+#qrHint{margin-top:18px;font-size:21px;line-height:1.4;color:rgba(255,255,255,.8)}
+#qrUrl{margin-top:10px;font-size:16px;color:rgba(255,255,255,.45);word-break:break-all}
+#aBtns span{display:inline-block;margin-left:14px;padding:15px 30px;border-radius:13px;font-size:25px;font-weight:700;background:rgba(255,255,255,.14)}
+#aBtns span.f{background:#fff;color:#0c0b11}
+#aClip{position:absolute;top:128px;left:0;right:0;bottom:0;overflow:hidden}
+#aInner{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.addon{max-width:1080px;padding:20px 25px;border-radius:13px;margin-bottom:9px;background:rgba(255,255,255,.045)}
+.addon .an{font-size:29px;font-weight:700}
+.addon .ai{font-size:21px;color:rgba(255,255,255,.7);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addon.f{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 3px #fff}
+
+/* The 1280x720 package has fewer vertical pixels than the original 1080p layout.
+   Keep the same DOM and navigation logic, but size the shared cards and hero to the
+   actual application surface so a focused catalog card never sits below the viewport. */
+@media (max-height:800px){
+  #topnav{width:86px}
+  #chipProfile{top:22px;left:21px;width:44px;height:44px}
+  .face{width:36px;height:36px;line-height:36px;font-size:17px}
+  #chipProfile.f .face{box-shadow:0 0 0 3px #fff}
+  #chipExit{bottom:22px;left:21px}
+  #chipUpdate{bottom:68px;left:21px}
+  .chip{width:44px;height:40px;margin:3px 0;border-radius:10px}
+  .chip svg{width:20px;height:20px}
+  .navlabel{left:58px;margin-top:-12px;line-height:24px;font-size:18px}
+  #topnav:before{width:330px}
+  #hero{top:44px;left:112px;width:36%}
+  #heroLogo{width:280px;height:80px}
+  #heroTitle{font-size:40px;height:80px}
+  #heroTitle.long{font-size:30px}
+  #heroMeta{margin-top:10px;height:24px;line-height:24px;font-size:16px}
+  #heroMeta span{margin-right:16px}
+  #heroMeta .imdb{margin-left:5px;padding:0 4px;font-size:14px;line-height:18px;vertical-align:1px}
+  #heroDesc{margin-top:7px;font-size:17px;line-height:1.4;max-height:48px}
+  body.featured #hero{-webkit-transform:translateY(180px);transform:translateY(180px)}
+  body.featured #heroLogo{width:373px;height:107px}
+  body.featured #heroTitle{height:107px;font-size:50px}
+  body.featured #heroTitle.long{font-size:37px}
+  body.featured #heroMeta{height:25px;line-height:25px;font-size:19px}
+  body.featured #heroDesc{font-size:20px;max-height:58px}
+  body.featured #rowsClip{-webkit-transform:translateY(290px);transform:translateY(290px)}
+  body.featured #heroGenres{margin-top:9px;height:23px;line-height:23px;font-size:17px}
+  body.featured #heroBtn{margin-top:18px;padding:0 24px;height:43px;line-height:43px;border-radius:22px;font-size:17px}
+  body.featured #heroDots{left:1000px;bottom:18px;height:8px}#heroDots span{width:8px;height:8px;margin-right:6px}#heroDots span.on{width:22px}
+  #rowsClip{top:250px;left:86px}
+  #boardMsg{top:270px;left:112px;font-size:20px}
+  .row{padding:9px 0 18px 26px;transform:translateY(10px)}
+  .rowtitle{font-size:18px;margin:0 0 10px 2px}
+  .card{width:176px;height:264px;margin-right:16px;border-radius:8px}
+  .card img{border-radius:8px}
+  .card .nm{padding:10px;font-size:18px}
+  .titlelabel{padding:23px 10px 9px;font-size:17px}
+  .card.f{box-shadow:0 0 0 2px #0a0a0b,0 0 0 5px #fff !important;transform:translateY(-4px)}
+  .card.wide{width:287px;height:161px}
+  #rows .card{width:155px;height:232px;margin-right:14px}
+  #rows .card.wide{width:267px;height:150px}
+  .morelbl{margin-top:-13px;font-size:20px}
+  .pbar{left:9px;right:9px;bottom:8px;height:4px;border-radius:2px}
+  .cwlabel{bottom:0;padding:28px 10px 17px;font-size:17px}
+  .cwlabel .sub{margin-top:1px;font-size:15px}
+  .epbadge{left:7px;top:7px;padding:3px 7px;font-size:15px}
+  .epdate{left:7px;bottom:18px;padding:3px 7px;font-size:16px}
+  .eprating{right:7px;bottom:18px;padding:3px 6px 3px 7px;font-size:16px}
+  .eprating b{margin-left:5px;padding:0 3px;font-size:13px;line-height:16px;vertical-align:1px}
+  .wbadge{top:8px;right:8px;width:31px;height:31px}
+  .wbadge svg{width:19px;height:19px}
+  #streams{top:70px;width:620px;padding:20px}
+  #streams h3{font-size:30px}
+  #stSub{font-size:20px;margin-bottom:10px}
+  .stchip{padding:9px 20px;margin-right:8px;font-size:19px}
+  .sttab{padding:6px 9px 5px;margin-right:6px;font-size:17px}
+  #stBest{margin-left:14px;padding:5px 13px 5px 9px;font-size:16px;vertical-align:4px}
+  #stBest svg{width:16px;height:16px;margin-right:4px}
+  #stLang{top:24px;right:20px;padding:5px 13px;font-size:16px}
+  #stClip{top:176px;left:20px;right:20px;bottom:18px}
+  .st{padding:14px 18px;margin-bottom:8px}
+  .st .a{font-size:22px}
+  .st .rec{margin-bottom:5px;font-size:15px}
+  .st .compat{margin-top:4px;font-size:16px}
+  .st .tags{margin-top:5px}.tg{padding:2px 7px;margin:0 5px 4px 0;border-radius:4px;font-size:15px}.tg.fx{font-size:14px;line-height:18px}
+  .st .b{margin-top:5px;font-size:19px;line-height:1.3}
+  .st.f .b{max-height:50px}
+  #dWrap{top:36px;left:112px;right:40px}
+  #dLogo{width:320px;height:100px}
+  #dTitle{font-size:46px;max-height:100px}
+  #dMeta{margin-top:11px;font-size:17px}
+  #dMeta span{margin-right:16px}
+  #dMeta .imdb{margin-left:5px;padding:0 4px;font-size:14px;line-height:18px;vertical-align:1px}
+  #dInfo{margin-top:8px;font-size:16px}#dInfo div{margin-bottom:3px}#dInfo .awards{font-size:15px}#dInfo .facts{font-size:15px}
+  #dDesc{margin-top:8px;font-size:18px;line-height:1.4;max-height:152px}
+  #dBtns{margin-top:16px}.btn{height:44px;margin-right:8px;border-radius:22px;font-size:18px}.btn svg{width:21px;height:21px}.btn .bl{margin-left:7px}.btn.main{padding:0 24px 0 18px}.btn.ico{width:44px}.btn.ico.f{padding:0 19px 0 13px}
+  #dSeasons{margin-top:15px}.schip{padding:7px 16px;margin-right:7px;font-size:16px}
+  #simWrap,#discWrap,#sWrap,#aWrap{top:30px;left:112px;right:30px}
+  #setWrap{left:112px}
+  #boardTitle{top:30px;left:112px;font-size:34px}
+  body.plainboard #rowsClip{top:96px}
+  #txCard{width:1180px;margin-top:4vh;padding:26px 30px}
+  #txTitle{font-size:26px}
+  #txLeft{width:800px}
+  #txBox{font-size:20px;padding:12px 16px}
+  #txKeys .skey{width:58px;height:44px;line-height:44px;margin:0 6px 6px 0;font-size:19px}
+  #txKeys .skey.wide{min-width:58px;padding:0 10px;font-size:16px}
+  #txHint,#txSuggestTitle{font-size:15px}
+  #txPhone{width:280px;margin-left:26px}
+  #txQr svg{width:220px;height:220px}
+  #txPhoneText{font-size:15px}
+  #fdCover{left:80px;width:calc(100% - 80px);height:200px}
+  #fdWrap{top:30px;left:112px;right:30px}
+  #scrFolder.covered #fdWrap{top:96px}
+  #fdTitle{font-size:34px}
+  #fdTabs{margin-top:12px}
+  #fdGridClip{top:100px}
+  #fdGrid .card{margin-bottom:16px}
+  .card.tunder{margin-bottom:26px}
+  .card.tunder .titlelabel{padding:6px 2px 0;font-size:15px}
+  #fdGrid .card.tunder{margin-bottom:42px}
+  #discGrid .card.tunder{margin-bottom:50px}
+  #simGrid .card.tunder{margin-bottom:52px}
+  .card.folder{height:232px}
+  .card.folder .flabel{padding:24px 10px 8px;font-size:17px}
+  .card.folder.f-poster{width:155px;height:232px}
+  .card.folder.f-square{width:155px;height:155px}
+  .card.folder.f-wide{width:276px;height:155px}
+  .card.folder .fglyph{font-size:40px}
+  .card.folder.f .fart{transform:scale(1.04)}
+  #tvWrap{top:30px;left:112px;right:30px}
+  #tvTitle{font-size:34px}
+  #tvCats{top:64px;width:300px}
+  .tvcat{height:46px;line-height:46px;margin-bottom:6px;font-size:17px;padding:0 15px}
+  .tvcat b{font-size:15px;right:13px}
+  #tvList{top:64px;left:320px}
+  .tvch{height:84px;margin-bottom:7px;padding:0 14px}
+  .tvlogo{width:84px;height:54px;line-height:54px;margin:9px 15px 0 0;font-size:22px}
+  .tvlogo img{max-width:78px;max-height:48px}
+  .tvtext{width:calc(100% - 104px);margin-top:3px}
+  .tvname{font-size:18px}
+  .tvnow{font-size:16px}
+  .tvnext{font-size:15px}
+  .tvbar{width:180px;height:3px;margin-top:4px}
+  #tvMsg{top:74px;left:320px;font-size:17px}
+  #setTitle{top:34px;font-size:33px}
+  #setCats{top:100px;width:220px}
+  .setcat{padding:9px 16px;margin-bottom:4px;border-radius:9px;font-size:18px}
+  .setcat.out{margin-top:18px}
+  #setPane{top:100px;left:258px;right:40px}
+  #setPreview{top:100px;left:258px;right:40px;max-width:769px;height:166px;border-radius:11px}
+  #setWrap.preview #setPane{top:280px}
+  #discTitle{font-size:34px;margin-bottom:12px}
+  #discFilters{height:47px}
+  .frow{margin-right:8px}.fchip{padding:9px 38px 9px 18px;margin-right:7px;border-radius:9px;font-size:18px}.fchip:after{right:16px;border-left-width:5px;border-right-width:5px;border-top-width:6px}.fchip.open:after{border-top:0;border-bottom-width:6px}
+  .fmenu{top:42px;min-width:190px;max-height:300px;padding:6px;border-radius:9px}.fopt{padding:10px 31px 10px 13px;font-size:17px}.fopt.cur:after{right:13px;width:7px;height:7px;margin-top:-4px}
+  #discGridClip{top:92px}
+  #sBox{width:348px;padding:15px 21px;font-size:23px;border-radius:10px}
+  #sKeys{top:72px;width:352px}.skey{width:50px;height:40px;line-height:40px;margin:0 8px 6px 0;font-size:19px;border-radius:7px}.skey.wide{width:108px;font-size:16px}
+  #sSide{left:384px}
+  #sHint{margin-top:9px;font-size:17px}
+  .empty{padding:40px 26px 0}.emptyic,.emptyic svg{width:38px;height:38px}.emptyt{font-size:23px}.emptyh{font-size:17px}
+  #setAcct{padding:13px 17px;border-radius:11px;margin-bottom:17px;max-width:733px}
+  #setAcct .em{font-size:21px}
+  #setAcct .pl{margin-top:5px;font-size:16px}
+  .card .rank{font-size:48px;left:7px}
+  #suBox{width:560px;margin-top:6vh;padding:26px 30px 20px}
+  #suTitle{font-size:26px;margin-bottom:16px}
+  .suopt{padding:13px 18px;margin:8px 0}
+  .suname{font-size:21px}
+  .suhelp{font-size:16px}
+  .suskip{font-size:17px;padding:10px 18px}
+  #suHint{font-size:15px}
+  .set{max-width:733px;min-height:26px;padding:13px 18px;border-radius:9px;margin-bottom:7px}
+  .set .lb{font-size:18px}
+  .set .vl{font-size:16px;padding:4px 11px;border-radius:12px}
+  .set .vl.sw{width:44px;height:24px;border-radius:12px}
+  .vl.sw:after{top:3px;left:3px;width:18px;height:18px}
+  .vl.sw.on:after{left:23px}
+  .setgrp{font-size:15px;letter-spacing:1.1px;margin:2px 0 9px 3px}
+  .sethint{margin:12px 0 0 4px;font-size:16px}
+  .setdiag{max-width:733px;margin:0 0 8px;padding:9px 17px;font-size:16px}
+  .setdiag.support img{width:150px;height:150px;margin-right:20px;padding:8px}
+  .setdiag.support b{font-size:17px}
+  #cwm{width:400px;padding:37px 29px}
+  #cwmTitle{font-size:27px;margin-bottom:5px;max-height:73px}
+  #cwmSub{font-size:16px;margin-bottom:23px}
+  .cwmi{padding:15px 20px;border-radius:8px;font-size:20px;margin-bottom:7px}
+  .cwmi svg{width:23px;height:23px;margin-right:15px}
+  #sRecent{margin-top:18px}.sreclbl{margin-bottom:9px;font-size:16px}
+  #sPreview{width:520px;height:100px;padding:3px 10px 3px 22px}
+  #spTitle{font-size:24px}#spMeta{margin-top:4px;font-size:16px}#spDesc{margin-top:5px;font-size:16px;line-height:1.25;max-height:40px}
+  #sRowsClip{top:110px;left:376px}
+  #sRows{left:-20px}
+  #dEps{height:224px;margin-top:12px;margin-right:-40px;padding:5px 5px 0}
+  .ep{width:287px;height:202px;margin-right:16px;border-radius:9px}
+  .ep .th{width:287px;height:161px;border-radius:8px}.ep .th img{border-radius:8px}
+  .ep .bd{padding:7px 6px}.ep .t{font-size:16px}.ep.f{box-shadow:0 0 0 3px #fff;transform:translateY(-3px)}
+  body.series-episode #dLogo{width:280px;height:76px}
+  body.series-episode #dTitle{font-size:38px}
+  body.series-episode #dMeta{margin-top:8px;font-size:18px}
+  body.series-episode #dDesc{margin-top:6px;height:48px;max-height:none;font-size:17px;line-height:1.4}
+  body.series-episode #dSeasons{margin-top:12px}
+  #aHead{height:78px;padding-right:175px}
+  #aTitle{font-size:36px;margin-bottom:6px}
+  #aHelp{font-size:18px}
+  #aBtns{top:5px}
+  #aStoreWrap{top:88px}
+  #aGridClip{top:48px}
+  .scard{height:380px;margin:0 16px 16px 0;width:calc(33.333% - 16px)}
+  .simg{height:126px;line-height:126px}
+  .simg img{max-height:100px}
+  .sbody{padding:12px 15px;height:226px}
+  .sname{font-size:18px}
+  .smeta{font-size:15px}
+  .sdesc{font-size:16px;margin-top:7px;max-height:133px}
+  .sbtn{left:15px;bottom:12px;padding:7px 16px;font-size:16px}
+  #qrCode svg{width:220px;height:220px}
+  #qrTitle{font-size:22px}
+  #qrHint{font-size:15px}
+  #aBtns span{margin-left:9px;padding:10px 19px;font-size:18px}
+  #aClip{top:90px}
+  .addon{padding:12px 17px;margin-bottom:6px}
+  .addon .an{font-size:21px}.addon .ai{font-size:16px}
+}
+
+/* ---------- login ---------- */
+#lgWrap{position:absolute;top:0;left:0;right:0;bottom:0;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
+#lgLang{position:fixed;top:34px;right:42px;padding:10px 22px 10px 16px;border-radius:24px;font-size:22px;color:rgba(255,255,255,.78);background:rgba(255,255,255,.08);z-index:3}
+#lgLang.f{background:#fff;color:#0c0b11;font-weight:700}
+#lgLang svg{width:24px;height:24px;fill:currentColor;vertical-align:-5px;margin-right:9px}
+#lgAccount{position:fixed;left:0;right:0;bottom:66px;text-align:center;font-size:24px;color:rgba(255,255,255,.82)}
+body:not(.login) #lgAccount{display:none}
+#lgNote{position:fixed;left:0;right:0;bottom:32px;text-align:center;font-size:20px;color:rgba(255,255,255,.6)}
+body:not(.login) #lgNote{display:none}
+#lgSync{position:fixed;left:0;right:0;bottom:6px;text-align:center;font-size:18px;color:rgba(255,255,255,.42)}
+body:not(.login) #lgSync{display:none}
+@media(max-height:800px){#lgAccount{bottom:44px;font-size:17px}#lgNote{bottom:25px;font-size:16px}#lgSync{bottom:5px;font-size:14px}}
+#lgBox{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+#lgQr{text-align:center;padding-right:90px;border-right:1px solid rgba(255,255,255,.14)}
+#lgQr h2{font-size:40px;margin:0 0 10px}
+#lgQr .s{font-size:24px;color:rgba(255,255,255,.72);margin-bottom:26px}
+#lgQrImg{width:300px;height:300px;background:#fff;border-radius:18px;padding:12px;box-sizing:border-box}
+#lgCode{font-size:46px;letter-spacing:9px;font-weight:800;margin-top:20px}
+#lgStat{margin:18px auto 0;min-height:30px;line-height:30px;font-size:22px;text-align:center;color:rgba(255,255,255,.72)}
+#lgStat.loading:after{content:"  ·  ·  ·";display:inline-block;margin-left:14px;color:#5EEAD4;letter-spacing:4px}
+#lgForm{padding-left:90px}
+#lgProv{display:inline-block;margin:0 0 18px;padding:5px;border-radius:26px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px transparent}
+#lgProv span{display:inline-block;padding:9px 20px;border-radius:21px;font-size:22px;color:rgba(255,255,255,.72)}
+#lgProv span.on{background:rgba(255,255,255,.2);color:#fff;font-weight:700}
+#lgProv.f{box-shadow:inset 0 0 0 3px #fff}
+#lgProv.f span.on{background:#fff;color:#0c0b11}
+
+#lgForm h2{font-size:40px;margin:0 0 22px}
+.lgin{display:block;width:520px;padding:18px 24px;margin-bottom:16px;font-size:28px;border:0;border-radius:12px;background:rgba(255,255,255,.10);color:#fff;outline:none}
+.lgin.f{background:rgba(255,255,255,.22);box-shadow:0 0 0 3px #fff}
+#lgBtn{display:inline-block;padding:16px 54px;border-radius:12px;font-size:29px;font-weight:700;background:rgba(255,255,255,.14)}
+#lgBtn.f{background:#fff;color:#0c0b11}
+#lgErr{margin-top:16px;font-size:23px;line-height:1.35;color:#ff9a9a;min-height:28px;max-width:568px}
+
+/* ---------- misc ---------- */
+/* Settings > Interface text: larger. Only type grows; boxes keep their size. */
+body.bigtext .rowtitle{font-size:31px}
+body.bigtext #heroMeta{font-size:27px}
+body.bigtext #heroDesc{font-size:27px;max-height:79px}
+body.bigtext .titlelabel,body.bigtext .card .nm{font-size:29px}
+body.bigtext .cwlabel{font-size:29px}
+body.bigtext .cwlabel .sub{font-size:23px}
+body.bigtext #dMeta{font-size:31px}
+body.bigtext #dDesc{font-size:29px;max-height:253px}
+body.bigtext #dInfo{font-size:27px}
+body.bigtext .ep .t{font-size:28px}
+body.bigtext .st .a{font-size:32px}
+body.bigtext .st .b{font-size:29px}
+body.bigtext .st.f .b{max-height:82px}
+body.bigtext .set .lb{font-size:32px}
+body.bigtext .set .vl{font-size:29px}
+body.bigtext .cwmi{font-size:33px}
+body.bigtext #sHint,body.bigtext .emptyh{font-size:28px}
+@media (max-height:800px){
+  body.bigtext .rowtitle{font-size:21px}
+  body.bigtext #heroMeta{font-size:18px}
+  body.bigtext #heroDesc{font-size:19px;max-height:54px}
+  body.bigtext .titlelabel,body.bigtext .card .nm{font-size:19px}
+  body.bigtext .cwlabel{font-size:19px}
+  body.bigtext .cwlabel .sub{font-size:16px}
+  body.bigtext #dMeta{font-size:20px}
+  body.bigtext #dDesc{font-size:19px;max-height:160px}
+  body.bigtext #dInfo{font-size:18px}
+  body.bigtext .ep .t{font-size:18px}
+  body.bigtext .st .a{font-size:24px}
+  body.bigtext .st .b{font-size:21px}
+  body.bigtext .st.f .b{max-height:56px}
+  body.bigtext #sHint,body.bigtext .emptyh{font-size:19px}
+  body.bigtext .set .lb{font-size:22px}
+  body.bigtext .set .vl{font-size:19px}
+  body.bigtext .cwmi{font-size:22px}
+}
+/* empty states */
+.empty{padding:70px 48px 0;max-width:900px}
+.emptyic{width:56px;height:56px;color:#5EEAD4;margin-bottom:18px}
+.emptyic svg{width:56px;height:56px;fill:currentColor}
+.emptyt{font-size:34px;font-weight:700;color:#fff}
+.emptyh{margin-top:10px;font-size:25px;line-height:1.45;color:rgba(255,255,255,.72)}
+#toast{position:fixed;left:50%;top:7%;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:rgba(20,20,22,.9);font-size:28px;font-weight:600;padding:14px 32px;border-radius:30px;opacity:0;transition:opacity .3s cubic-bezier(.2,.8,.2,1);z-index:60;pointer-events:none;white-space:nowrap}
+@media (max-height:800px){#toast{top:5%;font-size:20px;padding:9px 22px}}
+#serverPanel{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,6,7,.82);z-index:90;text-align:center}
+#srvBox{width:968px;margin:12vh auto 0;padding:32px 40px 26px;background:#151517;border:1px solid rgba(255,255,255,.1);border-radius:22px;box-sizing:border-box}
+#srvTitle{font-size:32px;font-weight:700;color:#fff}
+#srvValue{height:68px;margin:20px 0 16px;padding:0 20px;border-radius:12px;background:#000;color:#fff;font-size:36px;line-height:68px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden}
+#srvKeys{text-align:left}
+.srvkey{display:inline-block;vertical-align:top;width:80px;height:56px;margin:4px;text-align:center;line-height:56px;border-radius:10px;background:#2a2a2d;color:#fff;font-size:26px;font-weight:600;box-sizing:border-box;cursor:pointer}
+.srvkey.srvact{width:212px;font-size:22px;margin-top:10px}
+.srvkey.f{background:#fff;color:#0c0b11}
+#srvStatus{min-height:32px;margin-top:16px;font-size:24px;color:rgba(255,255,255,.75)}
+@media(max-height:800px){#srvBox{width:648px;margin-top:7vh;padding:20px 28px 16px}#srvTitle{font-size:24px}#srvValue{height:46px;margin:12px 0 10px;padding:0 14px;font-size:25px;line-height:46px}.srvkey{width:52px;height:38px;margin:3px;line-height:38px;font-size:18px;border-radius:7px}.srvkey.srvact{width:139px;font-size:15px;margin-top:7px}#srvStatus{min-height:22px;margin-top:10px;font-size:17px}}
+#setupPanel{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,6,7,.9);z-index:95;text-align:center}
+#suBox{width:780px;margin:12vh auto 0;padding:40px 46px 30px;background:#151517;border:1px solid rgba(255,255,255,.1);border-radius:22px;box-sizing:border-box}
+#suTitle{font-size:36px;font-weight:700;color:#fff;margin-bottom:26px}
+.suopt{margin:12px 0;padding:20px 26px;border-radius:14px;background:#2a2a2d;text-align:left}
+.suopt.f{background:#fff;color:#0a0a0b}
+#suOptions{max-height:62vh;overflow:hidden;position:relative}
+.suopt.rowoff .suname{opacity:.45}
+.suopt.moving{box-shadow:0 0 0 4px #22D3EE}
+.suname{font-size:30px;font-weight:700}
+.suhelp{margin-top:6px;font-size:22px;opacity:.8}
+.suopt.locked{opacity:.55}
+.suskip{text-align:center;font-size:24px;padding:14px 26px;background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+#suHint{margin-top:18px;font-size:20px;color:#8b95a0}
+/* the screensaver: backdrops drifting slowly under their name and a clock */
+#saver{position:fixed;left:0;top:0;right:0;bottom:0;z-index:200;background:#000;overflow:hidden}
+#saver .svl{position:absolute;left:-4%;top:-4%;right:-4%;bottom:-4%;background-size:cover;background-position:center;opacity:0;-webkit-transition:opacity 1.5s,-webkit-transform 13.5s linear;transition:opacity 1.5s,transform 13.5s linear}
+#saver .svl.on{opacity:1;-webkit-transform:scale(1.08) translateX(-2%);transform:scale(1.08) translateX(-2%)}
+#saver .svs{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+#svName{position:absolute;left:96px;bottom:96px;right:40%;font-size:52px;font-weight:800;color:rgba(255,255,255,.95);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#svClock{position:absolute;right:96px;top:64px;font-size:56px;font-weight:700;color:rgba(255,255,255,.9)}
+/* the light look: no transitions, animations or shadows */
+body.calm *{-webkit-transition:none!important;transition:none!important;-webkit-animation:none!important;animation:none!important}
+body.lite *{-webkit-transition:none!important;transition:none!important;-webkit-animation:none!important;animation:none!important;box-shadow:none!important;text-shadow:none!important}
+/* ...but a focused folder's ring is its only focus mark (the card itself keeps no shadow) */
+body.lite .card.folder.f .fart{box-shadow:0 0 0 4px #fff!important}
+#episodeJump{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,6,7,.82);z-index:90;text-align:center}
+#ejBox{width:520px;margin:13vh auto 0;padding:34px 42px 28px;background:#151517;border:1px solid rgba(255,255,255,.1);border-radius:22px;box-sizing:border-box}
+#ejTitle{font-size:32px;font-weight:700;color:#fff}
+#ejValue{height:72px;margin:22px 0 18px;border-radius:12px;background:#000;color:#fff;font-size:48px;line-height:72px;font-weight:700}
+#ejKeys{text-align:left}
+.ejkey{display:inline-block;width:132px;height:62px;margin:6px 6px;text-align:center;line-height:62px;border-radius:10px;background:#2a2a2d;color:#fff;font-size:27px;font-weight:600;box-sizing:border-box;cursor:pointer}
+.ejkey.f{background:#fff;color:#0c0b11}
+#ejHint{margin-top:18px;color:#a3adb8;font-size:19px}
+@media(max-height:800px){#ejBox{width:420px;margin-top:7vh;padding:22px 28px 18px}#ejTitle{font-size:25px}#ejValue{height:54px;margin:14px 0 10px;font-size:36px;line-height:54px}.ejkey{width:106px;height:46px;margin:5px 6px;line-height:46px;font-size:21px}#ejHint{margin-top:10px;font-size:15px}}
+/* the profiles: a screen of their own, big faces in a row, as the streaming apps show them */
+#pfScreen{display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:97;text-align:center;background:radial-gradient(ellipse at 50% 30%,#1d1d20,#0a0a0b 70%)}
+#pfTitle{margin-top:15vh;font-size:64px;font-weight:800;letter-spacing:-.5px;color:#fff}
+#pfRow{margin-top:70px;white-space:nowrap}
+.pf{display:inline-block;vertical-align:top;width:250px;margin:0 22px;white-space:normal}
+.pfav{width:220px;height:220px;margin:0 auto;border-radius:50%;overflow:hidden;line-height:220px;font-size:92px;font-weight:800;color:#fff;background:#2a2a2d;box-shadow:0 0 0 0 transparent;transition:transform .12s ease}
+.pfav img{width:100%;height:100%;display:block}
+.pf.f .pfav{box-shadow:0 0 0 7px #fff;-webkit-transform:scale(1.06);transform:scale(1.06)}
+.pf.add .pfav{background:transparent;box-shadow:inset 0 0 0 4px rgba(255,255,255,.35);font-weight:300;color:rgba(255,255,255,.75)}
+.pf.add.f .pfav{box-shadow:inset 0 0 0 4px rgba(255,255,255,.35),0 0 0 7px #fff}
+.pfname{margin-top:24px;font-size:32px;font-weight:700;color:rgba(255,255,255,.72)}
+.pf.f .pfname{color:#fff}
+.pf.locked .pfav{opacity:.45}
+.pflock{margin-top:8px;font-size:22px;color:rgba(255,255,255,.55)}
+#pfEditBtn{display:inline-block;margin-top:60px;padding:16px 40px;border-radius:40px;font-size:28px;font-weight:700;color:rgba(255,255,255,.85);box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
+#pfEditBtn.f{background:#fff;color:#12101a;box-shadow:none}
+#pfHint{position:absolute;left:0;right:0;bottom:48px;font-size:22px;color:rgba(255,255,255,.55)}
+#pfEditor{margin-top:44px}
+#pfEdFace{width:180px;height:180px;line-height:180px;font-size:76px}
+#pfEdName{display:block;width:560px;margin:34px auto 0;padding:16px 24px;border:0;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-size:32px;font-family:inherit;text-align:center;outline:none;box-sizing:border-box}
+#pfEdName.f,#pfEdName:focus{box-shadow:inset 0 0 0 3px #fff}
+#pfEdColors{margin-top:30px}
+.pfcolor{display:inline-block;width:56px;height:56px;margin:0 10px;border-radius:50%;box-shadow:0 0 0 0 transparent}
+.pfcolor.on{box-shadow:0 0 0 4px rgba(255,255,255,.55)}
+.pfcolor.f{box-shadow:0 0 0 5px #fff}
+#pfEdClip{width:1000px;margin:30px auto 0;overflow:hidden;text-align:left;padding:8px 0}
+#pfEdAvatars{white-space:nowrap;padding-left:8px;transition:transform .15s ease}
+.pfpick{display:inline-block;vertical-align:top;width:96px;height:96px;margin-right:24px;border-radius:50%;overflow:hidden;background:#2a2a2d;text-align:center;line-height:96px;font-size:40px;font-weight:800;color:#fff}
+.pfpick img{width:100%;height:100%;display:block}
+.pfpick.on{box-shadow:0 0 0 4px rgba(255,255,255,.55)}
+.pfpick.f{box-shadow:0 0 0 5px #fff}
+#pfEdPin{margin-top:30px}
+#pfPinBtn{display:inline-block;padding:10px 30px;border-radius:30px;font-size:22px;font-weight:700;color:rgba(255,255,255,.75);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+#pfPinBtn.f{background:#fff;color:#12101a;box-shadow:none}
+#pfPin{display:none;margin-top:50px}
+#pfPinFace{width:140px;height:140px;line-height:140px;font-size:60px}
+#pfPinDots{margin-top:40px}
+#pfPinDots span{display:inline-block;width:26px;height:26px;margin:0 14px;border-radius:50%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}
+#pfPinDots span.on{background:#fff;box-shadow:none}
+#pfPinKeys{width:306px;margin:46px auto 0;font-size:0}
+#pfPinKeys span{display:inline-block;width:84px;height:84px;line-height:84px;margin:0 9px 18px;border-radius:50%;background:rgba(255,255,255,.1);font-size:34px;font-weight:600;color:#fff;vertical-align:top}
+#pfPinKeys span.gap{visibility:hidden}
+#pfPinKeys svg{width:30px;height:30px;fill:currentColor;vertical-align:middle}
+#pfPinKeys span.f{background:#fff;color:#12101a}
+#pfEdBtns{margin-top:36px}
+#pfEdBtns span{display:inline-block;margin:0 12px;padding:14px 44px;border-radius:40px;font-size:27px;font-weight:700;color:rgba(255,255,255,.85);box-shadow:inset 0 0 0 3px rgba(255,255,255,.3)}
+#pfEdBtns span.f{background:#fff;color:#12101a;box-shadow:none}
+@media (max-height:800px){
+  #pfTitle{font-size:43px}
+  #pfRow{margin-top:46px}
+  .pf{width:167px;margin:0 15px}
+  .pfav{width:147px;height:147px;line-height:147px;font-size:61px}
+  .pf.f .pfav,.pf.add.f .pfav{box-shadow:0 0 0 5px #fff}
+  .pfname{margin-top:16px;font-size:21px}
+  .pflock{font-size:16px}
+  #pfEditBtn{margin-top:40px;padding:11px 27px;font-size:19px}
+  #pfHint{bottom:30px;font-size:15px}
+  #pfEditor{margin-top:26px}
+  #pfEdFace{width:120px;height:120px;line-height:120px;font-size:50px}
+  #pfEdName{width:380px;margin-top:22px;padding:10px 16px;font-size:21px}
+  #pfEdColors{margin-top:20px}
+  .pfcolor{width:38px;height:38px;margin:0 7px}
+  #pfEdClip{width:680px;margin-top:20px}
+  .pfpick{width:64px;height:64px;margin-right:16px;line-height:64px;font-size:27px}
+  #pfEdBtns{margin-top:24px}
+  #pfEdBtns span{padding:9px 30px;font-size:18px}
+}
+/* the cover of ui/opening.js: the icon alone, or (back) the title's picture as in the player */
+#boot{position:fixed;top:0;left:0;right:0;bottom:0;background:#0a0a0b center/cover no-repeat;z-index:100;opacity:1;-webkit-transition:opacity .25s ease;transition:opacity .25s ease}
+#boot.out{opacity:0}
+#boot .lg{position:absolute;top:50%;left:50%;width:76px;height:76px;margin:-38px 0 0 -38px}
+#boot.back .lg{display:none}
+#boot.back:before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(ellipse at center,rgba(10,10,11,.5),rgba(10,10,11,.93))}
+#boot .bspin{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:74px 0 0 -18px;border:3px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.75);border-radius:50%;opacity:0}
+#boot.slow .bspin{opacity:1;-webkit-animation:bspin 1s linear infinite;animation:bspin 1s linear infinite}
+/* What stays where motion is off. A ring or grey shapes that stand still look like a frozen app; and a
+   TV that only could not keep up (calm) keeps the fades of whole layers, which cost it little. */
+body.calm .skel,body.lite .skel{-webkit-animation:skIn .25s .2s both,skPulse 1.1s .5s ease-in-out infinite alternate!important;animation:skIn .25s .2s both,skPulse 1.1s .5s ease-in-out infinite alternate!important}
+body.calm:not(.lowmem) .scr.on{-webkit-animation:scrIn .18s ease!important;animation:scrIn .18s ease!important}
+body.calm:not(.lowmem) #boot,body.calm:not(.lowmem) #bg{-webkit-transition:opacity .25s ease!important;transition:opacity .25s ease!important}
+body.calm #boot.slow .bspin,body.lite #boot.slow .bspin{-webkit-animation:bspin 1s linear infinite!important;animation:bspin 1s linear infinite!important}
+@-webkit-keyframes bspin{to{-webkit-transform:rotate(360deg)}}
+@keyframes bspin{to{transform:rotate(360deg)}}
+/* what is still loading (ui/skeleton.js) */
+.skel{-webkit-animation:skIn .25s .2s both,skPulse 1.1s .5s ease-in-out infinite alternate;animation:skIn .25s .2s both,skPulse 1.1s .5s ease-in-out infinite alternate}
+@-webkit-keyframes skIn{from{opacity:0}to{opacity:1}}
+@keyframes skIn{from{opacity:0}to{opacity:1}}
+@-webkit-keyframes skPulse{from{opacity:1}to{opacity:.5}}
+@keyframes skPulse{from{opacity:1}to{opacity:.5}}
+.sk{border-radius:.3em;background:rgba(255,255,255,.12)}
+.sk+.sk{margin-top:.55em}
+.btn.sk{margin-top:0;border-radius:32px}
+.btn.sk.main{width:240px}
+.ep .th.ph{background:rgba(255,255,255,.085)}
+.ep .th.ph:after{display:none}
+.card img.arrived,.ep .th img.arrived{-webkit-animation:scrIn .22s ease;animation:scrIn .22s ease}
+/* Home before its first catalog: the featured title in grey, where it will be */
+#heroSkel{display:none;position:absolute;top:70px;left:176px;width:36%;font-size:28px}
+body.heroload #heroSkel{display:block}
+body.heroload #hero{visibility:hidden}
+body.featured #heroSkel{top:340px;width:46%}
+#heroSkel .sk{height:.8em;width:74%}
+#heroSkel .sk:first-child{height:3.6em;width:58%;margin-bottom:.9em}
+#heroSkel .sk:nth-child(2){width:36%}
+@media(max-height:800px){#heroSkel{top:44px;left:112px;font-size:19px}body.featured #heroSkel{top:224px}.btn.sk.main{width:160px}}
+/* faded official Stremio logo shown where cover art would be (Settings + empty Search) */
+#logobg{position:fixed;top:0;left:0;right:0;height:74%;background:url(/logo.png) center 32%/196px no-repeat;opacity:0;transition:opacity .5s ease;z-index:0}
+#logobg.on{opacity:.09}
+/* subtle entrance for Search / Settings (boards have their own row stagger) */
+@keyframes fadeup{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.anim-in{animation:fadeup .3s cubic-bezier(.2,.8,.2,1)}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="bg2"></div><div id="logobg"></div><div id="bgshade"></div>
+
+<div id="topnav">
+  <div class="chip" id="chipProfile"><div class="face" id="navFace"></div><span class="navlabel" id="navName"></span></div>
+  <div class="chip" id="chipSearch"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="navlabel">Search</span></div>
+  <div class="chip" id="chipHome"><svg viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5M9.5 20v-6h5v6"/></svg><span class="navlabel">Home</span></div>
+  <div class="chip" id="chipDisc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.7 8.3l-2.2 5.2-5.2 2.2 2.2-5.2z"/></svg><span class="navlabel">Discover</span></div>
+  <div class="chip" id="chipLib"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3h8M8 10h8"/></svg><span class="navlabel">Library</span></div>
+  <div class="chip" id="chipCal"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="navlabel">Calendar</span></div>
+  <div class="chip" id="chipTv"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/></svg><span class="navlabel">Channels</span></div>
+  <div class="chip" id="chipAddons"><svg viewBox="0 0 24 24"><path d="M4 4h6v3a2 2 0 104 0V4h6v6h-3a2 2 0 100 4h3v6h-6v-3a2 2 0 10-4 0v3H4v-6h3a2 2 0 100-4H4z"/></svg><span class="navlabel">Addons</span></div>
+  <div class="chip" id="chipSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.4-2.4 1A7 7 0 0015 6.2L14.6 3h-5L9 6.2a7 7 0 00-1.5.9l-2.4-1-2 3.4L5.1 11a7 7 0 000 2l-2 1.5 2 3.4 2.4-1a7 7 0 001.5.9l.6 3.2h5l.4-3.2a7 7 0 001.5-.9l2.4 1 2-3.4-2-1.5a7 7 0 00.1-1z"/></svg><span class="navlabel">Settings</span></div>
+  <div class="chip" id="chipUpdate"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="navlabel">Update</span></div>
+  <div class="chip" id="chipExit"><svg viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span class="navlabel">Leave</span></div>
+</div>
+
+<!-- Home and Library share the cinematic hero/rows layer. Discover has its own grid. -->
+<div class="scr" id="scrBoard">
+  <div id="hero"><img id="heroLogo"><div id="heroTitle"></div><div id="heroGenres"></div><div id="heroMeta"></div><div id="heroDesc"></div><div id="heroCast"></div><div id="heroBtn"></div><div id="heroDots"></div></div>
+  <div id="heroSkel" class="skel"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <div id="boardTitle"></div>
+  <div id="rowsClip"><div id="rows"></div></div>
+  <div id="boardMsg"></div>
+</div>
+
+<div class="scr" id="scrFolder">
+  <img id="fdCover" alt=""><div id="fdWrap"><div id="fdTitle"></div><div id="fdTabs"></div><div id="fdGridClip"><div id="fdGrid"></div></div></div>
+</div>
+
+<div class="scr" id="scrTv">
+  <div id="tvWrap"><div id="tvTitle"></div><div id="tvCats"></div><div id="tvList"></div><div id="tvMsg"></div></div>
+</div>
+
+<div class="scr" id="scrDisc">
+  <div id="discWrap">
+    <div id="discTitle">Discover</div>
+    <div id="discFilters"><div class="frow" id="discType"></div><div class="frow" id="discCatalog"></div><div class="frow" id="discGenre"></div></div>
+    <div id="discGridClip"><div id="discGrid"></div></div>
+  </div>
+</div>
+
+<div class="scr" id="scrDetail">
+  <div id="dWrap">
+    <img id="dLogo"><div id="dTitle"></div><div id="dMeta"></div><div id="dInfo"></div><div id="dDesc"></div>
+    <div id="dBtns"></div>
+    <div id="dSeasons"></div>
+    <div id="dEps"><div id="dEpsInner"></div></div>
+  </div>
+</div>
+
+<div class="scr" id="scrSearch">
+  <div id="sWrap">
+    <input id="sBox" placeholder="Search movies and series">
+    <div id="sKeys"></div>
+    <div id="sSide"><div id="sHint">Type with the keyboard; results appear as you type</div><div id="sRecent"></div><div id="sPhone"><div id="sPhoneQr"></div><div id="sPhoneText"></div></div></div>
+    <div id="sPreview"><div id="spTitle"></div><div id="spMeta"></div><div id="spDesc"></div></div>
+    <div id="sRowsClip"><div id="sRows"></div></div>
+  </div>
+</div>
+
+<div class="scr" id="scrSet">
+  <div id="setWrap">
+    <div id="setTitle">Settings</div>
+    <div id="setCats"></div>
+    <div id="setPreview"><div><span></span></div></div>
+    <div id="setPane"><div id="setInner">
+      <div id="setAcct"><div class="em"></div><div class="pl"></div></div>
+      <div id="setItems"></div>
+      <div class="sethint" id="setHint">Use Left/Right to change · changes apply immediately</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="scr" id="scrAddons">
+  <div id="aWrap">
+    <div id="aHead"><div id="aTitle">Addons</div><div id="aHelp">Addons synchronized with your Stremio account</div><div id="aBtns"><span id="aStore"></span><span id="aAdd"></span><span id="aSync"></span></div></div>
+    <div id="aClip"><div id="aInner"></div></div>
+    <div id="aStoreWrap"><div id="aChips"></div><div id="aGridClip"><div id="aGrid"></div></div></div>
+  </div>
+</div>
+
+<div class="scr" id="scrLogin">
+  <div id="lgAccount"></div>
+  <div id="lgNote"></div>
+  <div id="lgSync"></div>
+  <div id="lgLang">Language: English&nbsp;&nbsp;‹ ›</div>
+  <div id="lgWrap"><div id="lgBox">
+    <div id="lgQr"><h2 id="lgQrTitle">Sign in with your phone</h2><div class="s" id="lgQrHelp">Scan the code with your camera</div><img id="lgQrImg"><div id="lgCode"></div><div id="lgStat">Generating code…</div></div>
+    <div id="lgForm"><h2 id="lgEmailTitle">Or use your email</h2>
+      <div id="lgProv"></div>
+      <input class="lgin" id="lgEmail" placeholder="Email">
+      <input class="lgin" id="lgPass" placeholder="Password" type="password">
+      <div id="lgBtn">Sign in</div>
+      <div id="lgErr"></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="scr" id="scrSim">
+  <div id="simWrap"><div id="simTitle"></div><div id="simClip"><div id="simGrid"></div></div></div>
+</div>
+
+<div id="streams"><h3 id="streamsTitle">Sources</h3><div id="stBest"></div><div id="stLang"></div><div id="stSub"></div><div id="stChips"></div><div id="stAddons"></div><div id="stClip"><div id="stInner"></div></div></div>
+<div id="cwm"><div id="cwmTitle"></div><div id="cwmSub"></div><div id="cwmItems"></div></div>
+<div id="serverPanel"><div id="srvBox"><div id="srvTitle"></div><div id="srvValue"></div><div id="srvKeys"></div><div id="srvStatus"></div></div></div>
+<div id="pfScreen">
+  <div id="pfTitle"></div>
+  <div id="pfPick"><div id="pfRow"></div><div id="pfEditBtn"></div></div>
+  <div id="pfEditor">
+    <div id="pfEdFace" class="pfav"></div>
+    <input id="pfEdName" maxlength="40" autocomplete="off">
+    <div id="pfEdColors"></div>
+    <div id="pfEdClip"><div id="pfEdAvatars"></div></div>
+    <div id="pfEdPin"><span id="pfPinBtn"></span></div>
+    <div id="pfEdBtns"><span id="pfSave"></span><span id="pfCancel"></span></div>
+  </div>
+  <div id="pfPin"><div id="pfPinFace" class="pfav"></div><div id="pfPinDots"></div><div id="pfPinKeys"></div></div>
+  <div id="pfHint"></div>
+</div>
+<div id="qrPanel"><div id="qrCard"><div id="qrTitle"></div><div id="qrCode"></div><div id="qrHint"></div><div id="qrUrl"></div></div></div>
+<div id="txPanel"><div id="txCard"><div id="txTitle"></div><div id="txMain"><div id="txLeft"><input id="txBox" maxlength="2000" autocomplete="off"><div id="txKeys"></div><div id="txHint"></div></div><div id="txPhone"><div id="txQr"></div><div id="txPhoneText"></div><div id="txPhoneUrl"></div></div></div><div id="txSuggestTitle"></div><div id="txSuggest"></div></div></div>
+<div id="setupPanel"><div id="suBox"><div id="suTitle"></div><div id="suOptions"></div><div id="suHint"></div></div></div>
+<div id="episodeJump"><div id="ejBox"><div id="ejTitle"></div><div id="ejValue"></div><div id="ejKeys"></div><div id="ejHint"></div></div></div>
+<div id="toast"></div>
+<div id="boot"><img class="lg" src="/logo.png"><div class="bspin"></div></div>
+<script>
+/* Before the first paint: coming back from the player shows the picture it had ('1' and its
+   address), and another profile a plain cover (''); only opening the app shows the icon. The
+   ring says it is still working when that takes long. */
+(function(){
+  var b=document.getElementById('boot'),left=null;
+  try{left=sessionStorage.getItem('coverArt');sessionStorage.removeItem('coverArt');}catch(e){}
+  window.__SC_FROM_PLAYER__=!!left;
+  if(left!==null)b.className='back';
+  if(left&&left.length>1)b.style.backgroundImage='url("'+left.slice(1).replace(/["\\]/g,'')+'")';
+  setTimeout(function(){if(!window.__SC_BOOT_DONE__&&!window.__SC_BOOT_FAILED__)b.className+=' slow';},3000);
+})();
+</script>
+
+<script>
+/* Kept separate from the application script: syntax/runtime failures in the main
+   bundle must still produce a readable error on old TV engines. */
+(function(){
+  window.__SC_BOOT_DONE__=false;
+  window.__SC_BOOT_FAILED__=false;
+  window.__SC_BOOT_PHASE__='G0';
+  /* the step the last start reached: anything but READY means it stopped on the way (boot.js) */
+  try{window.__SC_LAST_PHASE__=localStorage.getItem('lastBootPhase')||'';}catch(e){window.__SC_LAST_PHASE__='';}
+  window.__SC_PHASE__=function(code){
+    if(window.__SC_BOOT_FAILED__)return;
+    window.__SC_BOOT_PHASE__=String(code||'UNKNOWN');
+    try{localStorage.setItem('lastBootPhase',window.__SC_BOOT_PHASE__);}catch(e){}
+  };
+  window.__SC_SCRIPT_LOADED__=function(){
+    if(window.__SC_BOOT_PHASE__==='G0')window.__SC_PHASE__('SCRIPT_LOADED_NO_ENTRY');
+  };
+  window.__SC_BOOT_ERROR__=function(message,line){
+    window.__SC_BOOT_FAILED__=true;
+    window.__SC_BOOT_MESSAGE__=String(message||'Unknown startup error');
+    window.__SC_BOOT_LINE__=String(line||'');
+    var b=document.getElementById('boot');if(!b)return;
+    b.className='';b.style.display='block';b.style.background='#0a0a0b';b.style.color='#fff';b.style.fontFamily='Arial,sans-serif';
+    b.style.textAlign='center';b.style.paddingTop='28vh';b.style.boxSizing='border-box';
+    b.innerHTML='<div style="font-size:42px;font-weight:bold;margin-bottom:20px">StremCompat could not finish loading</div>'+
+      '<div style="font-size:23px;color:#c3cad2;margin:0 auto 26px;max-width:1100px">'+String(message||'Unknown startup error').replace(/</g,'&lt;')+'</div>'+
+      '<div style="font-size:17px;color:#8b95a0">APP_BOOT '+(line||'')+' / '+window.__SC_BOOT_PHASE__+' · press BACK, then open the app again</div>'+
+      '<img alt="" style="width:170px;height:170px;margin-top:30px" src="/report-qr.svg?t='+encodeURIComponent('APP_BOOT '+(line||'')+' '+window.__SC_BOOT_PHASE__+' '+String(message||'').slice(0,60))+'">'+
+      '<div style="font-size:16px;color:#8b95a0;margin-top:10px">Scan with your phone to report it</div>';
+  };
+  window.onerror=function(message,source,line){window.__SC_BOOT_ERROR__(message,line);return false;};
+  setTimeout(function(){
+    if(!window.__SC_BOOT_DONE__&&!window.__SC_BOOT_FAILED__)window.__SC_BOOT_ERROR__('Startup timed out before the home or login screen was ready.','T25');
+  },25000);
+})();
+</script>
+<!--@profile-->
+<script src="/interface.js?v=__APP_VERSION__" onload="window.__SC_SCRIPT_LOADED__()" onerror="window.__SC_BOOT_ERROR__('Application script could not be loaded or parsed.','SCRIPT_LOAD')"></script>
+</body>
+</html>

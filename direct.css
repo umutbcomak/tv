@@ -1,0 +1,23 @@
+#lgEmail,#lgPass,#lgProv,#lgSync{display:none}
+#lgForm{width:38vw;padding-left:5vw;box-sizing:border-box}
+#lgQr{padding-right:5vw;width:34vw;box-sizing:border-box}
+#lgQr h2,#lgForm h2{font-size:2.45vw}
+#lgForm h2{margin-bottom:2vw}
+#lgQr .s,#lgStat,#lgErr,#tvCache,#tvInfo{font-size:1.38vw;line-height:1.46}
+#lgQrImg{width:15.5vw;height:15.5vw;padding:.55vw;border-radius:.6vw}
+#lgCode{font-size:2.4vw;margin-top:1vw}
+#tvInfo,#tvCache{margin-top:1.4vw;color:#d4d2e0}
+#tvCache{color:#78dfce}
+#lgBtn{font-size:1.7vw;padding:1vw 2vw;cursor:pointer}
+#lgBtn.f{background:#fff;color:#131323}
+#lgErr{font-size:1.2vw;color:#ffd28e;max-width:31vw}
+#tvPlayer{position:fixed;left:0;top:0;right:0;bottom:0;background:transparent;z-index:10}
+#tvPlayer video{width:100%;height:100%;object-fit:contain;background:transparent;position:absolute;left:0;top:0}
+#tvPlayer div{position:absolute;left:10%;bottom:6%;width:80%;text-align:center;font-size:1.65vw;padding:1.2vw;background:rgba(0,0,0,.8);color:white;border-radius:.6vw}
+#chipCal,#chipTv,#chipAddons{display:none!important}
+
+html[data-tv-playing],html[data-tv-playing] body{background:transparent!important}
+html[data-tv-playing] body > *:not(#tvPlayer){display:none!important}
+#tvPlayer canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+#tvPlayer div{pointer-events:none}
+#tvFile{color:#98d9ff;font-size:1.25vw;text-decoration:underline}
