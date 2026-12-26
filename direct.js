@@ -10,6 +10,8 @@ function saphiClose() {
   if (!saphiVideo) return;
   clearTimeout(saphiTimer);
   var v = saphiVideo;
+  tvEndParking();
+  tvReleaseLock();
   clearTimeout(tvWatchdog);
   if(tvCC)clearInterval(tvCC.timer);
   tvSection='';tvPanel=null;tvCC=null;tvChoices=[];
@@ -58,7 +60,8 @@ function saphiPlay(url, test, key, info) {
   saphiMessage.id='tvNotice';
   frame.appendChild(saphiMessage);
   document.body.appendChild(frame);
-  v.onplay = v.onpause = tvWakePad;
+  v.onplay = tvWakePad;
+  v.onpause = function(){if(v.paused)tvReleaseLock();tvWakePad();};
   tvCcInit(v,frame,info);
   saphiTell('Loading video…   ·   Back to close',true);
   v.onloadedmetadata = function(){
@@ -76,7 +79,7 @@ function saphiPlay(url, test, key, info) {
     } else saphiTell('Still loading. Press Back to choose another source.',true);
   },20000);
   v.onerror = function(){
-    tvWakePad();
+    tvEndParking();tvReleaseLock();tvWakePad();
     var msg = 'Cannot play this video (error ' + (v.error ? v.error.code : '?') + ').';
     if (test) { $('lgErr').textContent = msg; saphiClose(); return; }
     saphiTell(msg + '   Press Back.',true);
@@ -101,7 +104,13 @@ function playUrl(source,type,id,vid) {
 window.addEventListener('keydown',function(e) {
   if (!saphiVideo) return;
   var k = tvKey(e), v = saphiVideo;
-  if (tvSection) tvPanelKey(k);
+  if (tvParking) {
+    if(k>=37 && k<=40)return;
+    if(!e.repeat)tvParkingKey(k);
+  }
+  else if(!saphiTest && (k===49 || k===97)){if(!e.repeat)tvHidePointer();}
+  else if(!saphiTest && (k===51 || k===99)){if(!e.repeat)tvParkPointer();}
+  else if (tvSection) tvPanelKey(k);
   else if (!saphiTest && (k===55 || k===103 || k===403 || k===460)) tvPanelOpen('subs');
   else if (!saphiTest && (k===40 || k===57 || k===105)) tvPanelOpen('main');
   else if (k === 40) {

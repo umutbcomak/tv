@@ -177,6 +177,8 @@ function tvPanelPaint(){
     add('Picture',tvMode?'Canvas':'Video',function(){
       tvShowMode(tvMode?0:1);lsRawSet('tvPicture',String(tvMode));tvPanelClose();
     });
+    add('Hide pointer','1',tvHidePointer);
+    add('Park pointer','3',tvParkPointer);
     add('Fullscreen','',function(){tvPanelClose();tvFullscreen();});
     add('Return to title','',saphiClose);
     if(tvIndex===3)hint='← Earlier   → Later   OK resets   ·   External files only';

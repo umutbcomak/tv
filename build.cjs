@@ -40,7 +40,7 @@ replace('else location.reload();', `else if (window.localStorage && lsJson('user
       }`);
 replace('if (!url && s.infoHash)\n    url = \'http://127.0.0.1:11470/\' + s.infoHash + \'/\' + (s.fileIdx || 0) + torrentTrackers(s);',
   "if (!/^https?:\\/\\//i.test(url) || (h.proxyHeaders && h.proxyHeaders.request && Object.keys(h.proxyHeaders.request).length)) return null;");
-section('function playUrl(', 'function resumeSearch(', ['modes.js','captions.js','direct.js','remote.js'].map(name=>fs.readFileSync(name,'utf8')).join('\n'));
+section('function playUrl(', 'function resumeSearch(', ['modes.js','captions.js','direct.js','pointer.js','remote.js'].map(name=>fs.readFileSync(name,'utf8')).join('\n'));
 replace('    filename: h.filename ||', '    subtitles: s.subtitles || [],\n    filename: h.filename ||');
 replace('    var k = e.keyCode;\n    idleTouch();', '    var k = tvKey(e);\n    idleTouch();');
 replace('if (e.keyCode !== 13) return;\n    menuGuard', 'if (tvKey(e) !== 13 || saphiVideo) return;\n    menuGuard');

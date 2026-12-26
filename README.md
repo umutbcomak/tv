@@ -12,16 +12,24 @@ Scan the Stremio QR code with your phone and check its destination before linkin
 
 Remote mode is on by default. Use short arrow taps to move the selection and press OK to choose it. If the TV converts keys to mouse movements, the player uses those movements for navigation. The TV browser may reserve certain buttons.
 
-The cursor hides during playback. Pausing or opening a menu restores it. For normal pointer clicks, select **Remote ON** to switch it off. The main bookmark remembers that choice. In pointer mode, movement briefly reveals the cursor. [The remote bookmark](https://umutbcomak.github.io/tv/r/) always turns Remote mode back on.
+During playback the page asks the browser to hide the cursor. Some TV browsers draw a separate pointer. See the two options below. For normal pointer clicks, select **Remote ON** to switch it off. The main bookmark remembers that choice. In pointer mode, movement briefly reveals the cursor. [The remote bookmark](https://umutbcomak.github.io/tv/r/) always turns Remote mode back on.
 
 | Remote numbers | Action |
 | --- | --- |
+| 1 | Hide pointer during playback |
+| 3 | Park pointer during playback |
 | 2 / 8 | Up / Down |
 | 4 / 6 | Left / Right |
 | 5 | OK |
 | 0 | Back |
 | 7 | Subtitles during playback |
 | 9 | Remote mode while browsing, playback options during video |
+
+## If a pointer stays on the picture
+
+Press **1** or choose **Options → Hide pointer** during playback. In Remote mode this requests browser pointer lock. Pause to release it. The browser can decline the request.
+
+If the lock is unavailable, the player pauses so you can park the pointer. To do that directly, choose **Options → Park pointer** or press **3**. Move the cursor to the bottom-right corner, then press OK. The player ignores pointer movement while parked, so moving it aside won't seek or open the menu.
 
 ## Playback
 

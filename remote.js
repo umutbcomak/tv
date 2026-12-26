@@ -43,6 +43,7 @@ function tvDrawPad() {
   if(tvMotion)document.documentElement.setAttribute('data-motion','on');
   else document.documentElement.removeAttribute('data-motion');
   if (saphiVideo && !saphiTest) {
+    tvButton(tvPad,'Hide pointer',tvHidePointer);
     tvButton(tvPad,'CC  Subtitles',function(){tvPanelOpen('subs');});
     tvButton(tvPad,'Options',function(){tvPanelOpen('main');});
   }
@@ -73,6 +74,7 @@ function tvSyncCursor(pointerMoved) {
   }
 }
 function tvWakePad() {
+  if(tvParking)return;
   tvSyncCursor(false);
   tvPad.style.visibility='visible';
   clearTimeout(tvFade);
@@ -82,6 +84,13 @@ function tvInsidePad(target) { return target && (tvPad.contains(target) || (tvPa
 function tvEditing() { return /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName); }
 window.addEventListener('mousemove',function(e) {
   var x=e.clientX,y=e.clientY,now=Date.now(),gap=now-tvMoveAt,px=tvX,py=tvY;
+  if(tvParking)return;
+  if(saphiVideo && tvLocked()===saphiVideo){
+    px=px||0;py=py||0;
+    if(tvX==null){tvStartX=px;tvStartY=py;}
+    x=px+(e.movementX||e.webkitMovementX||e.mozMovementX||0);
+    y=py+(e.movementY||e.webkitMovementY||e.mozMovementY||0);
+  }
   tvMoveAt=now;tvX=x;tvY=y;
   if (saphiVideo && (gap>250 || tvPad.style.visibility==='hidden')) tvWakePad();
   if (saphiVideo && !tvMotion) tvSyncCursor(true);
@@ -99,6 +108,7 @@ window.addEventListener('mousemove',function(e) {
   tvPress(k);
 },true);
 window.addEventListener('click',function(e) {
+  if(tvParking){e.preventDefault();e.stopPropagation();tvParkingKey(13);return;}
   if (tvInsidePad(e.target) || tvEditing() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (tvMotion) {
     e.preventDefault();e.stopPropagation();

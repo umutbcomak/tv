@@ -1015,7 +1015,10 @@ html[data-motion] #tvOptions{pointer-events:none}
 html[data-motion] #tvOptions button:not(.picked):hover{color:#f4f4f9;background:transparent}
 /* Keep the pointer invisible over the video, canvas, captions and control bar. */
 html[data-tv-playing][data-hide-cursor],
-html[data-tv-playing][data-hide-cursor] *{cursor:none!important}
+html[data-tv-playing][data-hide-cursor] *{
+  cursor:none!important;
+  cursor:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=") 0 0,none!important
+}
 
 </style>
 </head>
@@ -5872,7 +5875,7 @@ function tvShowMode(n) {
 }
 function tvHint() {
   if (saphiTest) saphiTell(tvModeName() + '   ·   Press OK only if you see moving colors',true);
-  else saphiTell(tvModeName() + '   ·   ↓ Options   ·   7 Subtitles   ·   OK Pause');
+  else saphiTell(tvModeName() + '   ·   1 Hide pointer   ·   ↓ Options   ·   7 Subtitles   ·   OK Pause');
 }
 function tvStartPicture() {
   var v = saphiVideo;
@@ -6082,6 +6085,8 @@ function tvPanelPaint(){
     add('Picture',tvMode?'Canvas':'Video',function(){
       tvShowMode(tvMode?0:1);lsRawSet('tvPicture',String(tvMode));tvPanelClose();
     });
+    add('Hide pointer','1',tvHidePointer);
+    add('Park pointer','3',tvParkPointer);
     add('Fullscreen','',function(){tvPanelClose();tvFullscreen();});
     add('Return to title','',saphiClose);
     if(tvIndex===3)hint='← Earlier   → Later   OK resets   ·   External files only';
@@ -6165,6 +6170,8 @@ function saphiClose() {
   if (!saphiVideo) return;
   clearTimeout(saphiTimer);
   var v = saphiVideo;
+  tvEndParking();
+  tvReleaseLock();
   clearTimeout(tvWatchdog);
   if(tvCC)clearInterval(tvCC.timer);
   tvSection='';tvPanel=null;tvCC=null;tvChoices=[];
@@ -6213,7 +6220,8 @@ function saphiPlay(url, test, key, info) {
   saphiMessage.id='tvNotice';
   frame.appendChild(saphiMessage);
   document.body.appendChild(frame);
-  v.onplay = v.onpause = tvWakePad;
+  v.onplay = tvWakePad;
+  v.onpause = function(){if(v.paused)tvReleaseLock();tvWakePad();};
   tvCcInit(v,frame,info);
   saphiTell('Loading video…   ·   Back to close',true);
   v.onloadedmetadata = function(){
@@ -6231,7 +6239,7 @@ function saphiPlay(url, test, key, info) {
     } else saphiTell('Still loading. Press Back to choose another source.',true);
   },20000);
   v.onerror = function(){
-    tvWakePad();
+    tvEndParking();tvReleaseLock();tvWakePad();
     var msg = 'Cannot play this video (error ' + (v.error ? v.error.code : '?') + ').';
     if (test) { $('lgErr').textContent = msg; saphiClose(); return; }
     saphiTell(msg + '   Press Back.',true);
@@ -6256,7 +6264,13 @@ function playUrl(source,type,id,vid) {
 window.addEventListener('keydown',function(e) {
   if (!saphiVideo) return;
   var k = tvKey(e), v = saphiVideo;
-  if (tvSection) tvPanelKey(k);
+  if (tvParking) {
+    if(k>=37 && k<=40)return;
+    if(!e.repeat)tvParkingKey(k);
+  }
+  else if(!saphiTest && (k===49 || k===97)){if(!e.repeat)tvHidePointer();}
+  else if(!saphiTest && (k===51 || k===99)){if(!e.repeat)tvParkPointer();}
+  else if (tvSection) tvPanelKey(k);
   else if (!saphiTest && (k===55 || k===103 || k===403 || k===460)) tvPanelOpen('subs');
   else if (!saphiTest && (k===40 || k===57 || k===105)) tvPanelOpen('main');
   else if (k === 40) {
@@ -6277,6 +6291,87 @@ window.addEventListener('keydown',function(e) {
   e.preventDefault();
   e.stopPropagation();
 },true);
+
+// Request pointer lock only from a deliberate button press. On TV browsers that
+// draw a separate cursor, let the viewer move it aside without seeking instead.
+var tvParking=false, tvLockVideo=null, tvLockTimer, tvLockPending=false;
+function tvLocked(){
+  return document.pointerLockElement || document.webkitPointerLockElement || document.mozPointerLockElement;
+}
+function tvReleaseLock(){
+  clearTimeout(tvLockTimer);
+  tvLockPending=false;
+  var exit=document.exitPointerLock || document.webkitExitPointerLock || document.mozExitPointerLock;
+  if(exit && tvLocked() && tvLocked()===tvLockVideo){
+    try {exit.call(document);} catch(ignore){}
+  }
+}
+function tvEndParking(){
+  if(!tvParking)return;
+  tvParking=false;
+  tvX=tvY=tvStartX=tvStartY=null;
+  if(saphiVideo){
+    saphiMessage.style.display='none';
+    tvWakePad();
+  }
+}
+function tvParkPointer(){
+  if(!saphiVideo)return;
+  tvReleaseLock();
+  if(tvSection)tvPanelClose();
+  tvParking=true;
+  if(!saphiVideo.paused)saphiVideo.pause();
+  clearTimeout(tvFade);
+  clearTimeout(tvCursorTimer);
+  document.documentElement.removeAttribute('data-hide-cursor');
+  tvPad.style.visibility='hidden';
+  saphiTell('Move the pointer to the bottom right. Press OK to resume.',true);
+}
+function tvParkingKey(k){
+  if(k===13 || k===32 || k===49 || k===51 || k===415 || isBackKey(k)) {
+    tvEndParking();
+    if(saphiVideo.paused)saphiToggle();
+  }
+}
+function tvLockFailed(){
+  if(!tvLockPending || !tvLockVideo || tvLockVideo!==saphiVideo)return;
+  tvLockPending=false;
+  if(!tvLocked())tvParkPointer();
+}
+function tvLockChanged(){
+  tvX=tvY=tvStartX=tvStartY=null;
+  if(!tvLocked())return;
+  if(tvLocked()!==tvLockVideo)return;
+  if(!tvLockPending || tvLockVideo!==saphiVideo || tvParking || tvSection || saphiVideo.paused){
+    tvReleaseLock();
+    return;
+  }
+  tvLockPending=false;
+  clearTimeout(tvLockTimer);
+  saphiTell('Pointer locked. Pause to release.');
+}
+function tvHidePointer(){
+  var v=saphiVideo;
+  if(!v)return;
+  if(tvLocked()===v || tvLockPending){tvReleaseLock();return;}
+  if(tvSection)tvPanelClose();
+  var lock=v.requestPointerLock || v.webkitRequestPointerLock || v.mozRequestPointerLock;
+  if(!lock || !tvMotion)return tvParkPointer();
+  if(v.paused)saphiToggle();
+  tvLockVideo=v;
+  tvLockPending=true;
+  tvLockTimer=setTimeout(tvLockFailed,3000);
+  try{
+    var p=lock.call(v);
+    if(p && p.catch)p.catch(function(){if(tvLockVideo===v)tvLockFailed();});
+  }catch(ignore){tvLockFailed();}
+}
+['pointerlockchange','webkitpointerlockchange','mozpointerlockchange'].forEach(function(n){
+  document.addEventListener(n,tvLockChanged,false);
+});
+['pointerlockerror','webkitpointerlockerror','mozpointerlockerror'].forEach(function(n){
+  document.addEventListener(n,tvLockFailed,false);
+});
 
 // Legacy TV browsers may turn the D-pad into mouse movement before it reaches JS.
 // The dedicated entry point shares account storage with the normal bookmark.
@@ -6323,6 +6418,7 @@ function tvDrawPad() {
   if(tvMotion)document.documentElement.setAttribute('data-motion','on');
   else document.documentElement.removeAttribute('data-motion');
   if (saphiVideo && !saphiTest) {
+    tvButton(tvPad,'Hide pointer',tvHidePointer);
     tvButton(tvPad,'CC  Subtitles',function(){tvPanelOpen('subs');});
     tvButton(tvPad,'Options',function(){tvPanelOpen('main');});
   }
@@ -6353,6 +6449,7 @@ function tvSyncCursor(pointerMoved) {
   }
 }
 function tvWakePad() {
+  if(tvParking)return;
   tvSyncCursor(false);
   tvPad.style.visibility='visible';
   clearTimeout(tvFade);
@@ -6362,6 +6459,13 @@ function tvInsidePad(target) { return target && (tvPad.contains(target) || (tvPa
 function tvEditing() { return /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName); }
 window.addEventListener('mousemove',function(e) {
   var x=e.clientX,y=e.clientY,now=Date.now(),gap=now-tvMoveAt,px=tvX,py=tvY;
+  if(tvParking)return;
+  if(saphiVideo && tvLocked()===saphiVideo){
+    px=px||0;py=py||0;
+    if(tvX==null){tvStartX=px;tvStartY=py;}
+    x=px+(e.movementX||e.webkitMovementX||e.mozMovementX||0);
+    y=py+(e.movementY||e.webkitMovementY||e.mozMovementY||0);
+  }
   tvMoveAt=now;tvX=x;tvY=y;
   if (saphiVideo && (gap>250 || tvPad.style.visibility==='hidden')) tvWakePad();
   if (saphiVideo && !tvMotion) tvSyncCursor(true);
@@ -6379,6 +6483,7 @@ window.addEventListener('mousemove',function(e) {
   tvPress(k);
 },true);
 window.addEventListener('click',function(e) {
+  if(tvParking){e.preventDefault();e.stopPropagation();tvParkingKey(13);return;}
   if (tvInsidePad(e.target) || tvEditing() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (tvMotion) {
     e.preventDefault();e.stopPropagation();

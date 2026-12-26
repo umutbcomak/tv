@@ -45,7 +45,7 @@ function tvShowMode(n) {
 }
 function tvHint() {
   if (saphiTest) saphiTell(tvModeName() + '   ·   Press OK only if you see moving colors',true);
-  else saphiTell(tvModeName() + '   ·   ↓ Options   ·   7 Subtitles   ·   OK Pause');
+  else saphiTell(tvModeName() + '   ·   1 Hide pointer   ·   ↓ Options   ·   7 Subtitles   ·   OK Pause');
 }
 function tvStartPicture() {
   var v = saphiVideo;
